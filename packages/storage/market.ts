@@ -1,12 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { Client } from "pg";
-import {
-  AccountSnapshot,
-  MarketView,
-  intervals,
-} from "../../../packages/contracts";
-import { digest, ingest } from "../../../packages/trading-domain/market";
-import { clock, feed } from "../../../packages/test-fixtures/feed";
+import { AccountSnapshot, MarketView, intervals } from "../contracts";
+import { digest, ingest } from "../trading-domain/market";
+import { clock, feed } from "../test-fixtures/feed";
 const scope = "PAPER/paper-1/XAUUSD/v1";
 async function checkLinks(db: Client, bars: Partial<Record<string, string[]>>) {
   const refs = Object.values(bars).flat();

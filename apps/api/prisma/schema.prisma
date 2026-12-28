@@ -73,18 +73,65 @@ model AccountSnapshot {
 }
 
 model Snapshot {
-  id          String          @id @default(uuid()) @db.Uuid
+  evaluations StrategyEvaluation[]
+  id          String               @id @default(uuid()) @db.Uuid
   feed        String
-  asOf        DateTime        @db.Timestamptz(6)
-  hash        String          @unique
+  asOf        DateTime             @db.Timestamptz(6)
+  hash        String               @unique
   quoteHash   String
   specHash    String
   accountHash String
-  quote       Quote           @relation(fields: [quoteHash], references: [hash])
-  spec        Instrument      @relation(fields: [specHash], references: [hash])
-  account     AccountSnapshot @relation(fields: [accountHash], references: [hash])
+  quote       Quote                @relation(fields: [quoteHash], references: [hash])
+  spec        Instrument           @relation(fields: [specHash], references: [hash])
+  account     AccountSnapshot      @relation(fields: [accountHash], references: [hash])
   payload     Json
 
   @@unique([feed, asOf])
   @@map("market_snapshots")
+}
+
+model Strategy {
+  id          String               @id @default(uuid()) @db.Uuid
+  key         String
+  version     String
+  enabled     Boolean              @default(false)
+  parameters  Json
+  codeHash    String
+  evaluations StrategyEvaluation[]
+
+  @@unique([key, version])
+  @@map("strategies")
+}
+
+model StrategyEvaluation {
+  id             String              @id @default(uuid()) @db.Uuid
+  snapshotHash   String
+  strategyId     String              @db.Uuid
+  snapshot       Snapshot            @relation(fields: [snapshotHash], references: [hash])
+  strategy       Strategy            @relation(fields: [strategyId], references: [id])
+  featureVersion String
+  result         Json
+  resultHash     String
+  createdAt      DateTime            @default(now()) @db.Timestamptz(6)
+  candidates     StrategyCandidate[]
+
+  @@unique([snapshotHash, strategyId, featureVersion])
+  @@map("strategy_evaluations")
+}
+
+model StrategyCandidate {
+  id           String             @id @default(uuid()) @db.Uuid
+  evaluationId String             @db.Uuid
+  evaluation   StrategyEvaluation @relation(fields: [evaluationId], references: [id])
+  fingerprint  String             @unique
+  side         String
+  entryMin     Decimal            @db.Decimal(24, 10)
+  entryMax     Decimal            @db.Decimal(24, 10)
+  stopLoss     Decimal            @db.Decimal(24, 10)
+  takeProfit   Decimal            @db.Decimal(24, 10)
+  expiresAt    DateTime           @db.Timestamptz(6)
+  evidence     Json
+  status       String
+
+  @@map("strategy_candidates")
 }

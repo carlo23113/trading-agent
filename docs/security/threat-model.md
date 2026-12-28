@@ -13,3 +13,9 @@ The initial production audit returned 24 high, 18 moderate and 3 low advisories 
 ## Phase 1 additions
 
 The dashboard may present synthetic bars to any local viewer. Nest restricts market reads to the temporary fixture reader and the hard-coded PAPER scope. The server launcher generates a fresh credential per run. Never pass that credential to a client or reuse it for Windows. The optional bridge requires loopback, mTLS, separate bearer authentication, exact account and server checks and demo trade mode before and after each serialized read. Compromised local administrators, a terminal switch during a read and untrusted broker clocks remain risks. No bridge data enters the PAPER ledger.
+
+## Phase 2 additions
+
+The development launcher issues a separate temporary worker token for POST /internal/v1/analyze. The endpoint accepts a bounded simulated snapshot projection without account identity, credentials, policy changes or execution capabilities. Python checks frozen bar timing and validates the request shape. The worker checks the response against the original snapshot, version, evidence, tick alignment and expiration. The API reads the linked historical report after integrity validation. The database rejects row edits and any candidate status other than RESEARCH_ONLY.
+
+Loopback bearer authorization assumes trusted local processes. A compromised analysis process can still misstate measurements. Content hashes detect accidental changes and bind versions but do not authenticate a malicious author. Keep the worker and analysis isolated before deployment. Live, demo execution and model tools remain unavailable.

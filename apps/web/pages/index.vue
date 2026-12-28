@@ -72,7 +72,10 @@ const { data } = await useAsyncData("probes", async () => {
         {{ data.lag.toLocaleString("en-US") }} s from wall clock · Calendar
         unavailable
       </p>
-      <MarketChart :series="data.replay.series" />
+      <MarketChart
+        :series="data.replay.series"
+        :analysis="data.replay.analysis"
+      />
       <p class="stamp">
         Snapshot {{ data.replay.snapshot.id.slice(0, 12) }} ·
         {{ data.replay.snapshot.asOf }} · No entry eligibility
@@ -80,6 +83,13 @@ const { data } = await useAsyncData("probes", async () => {
     </article>
     <p v-else role="status">
       Market snapshot unavailable. Check API and fixture seed.
+    </p>
+    <StrategyEvidence
+      v-if="data?.replay?.analysis"
+      :report="data.replay.analysis"
+    />
+    <p v-else-if="data?.replay" role="status">
+      Strategy evidence unavailable. Refresh after the worker finishes.
     </p>
     <dl>
       <div>

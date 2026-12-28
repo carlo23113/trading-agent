@@ -1,0 +1,254 @@
+[
+  {
+    "snapshotId": "b1ae16d917771472fc521876e49918dc466b121eb40882cd214fb381fd21d25a",
+    "asOf": "2026-12-01T14:05:02Z",
+    "strategyId": "trend_pullback_v1",
+    "strategyVersion": "1.0.0",
+    "featureVersion": "1.0.0",
+    "parameters": {
+      "enabled": true,
+      "emaBars": 20,
+      "atrBars": 14,
+      "left": 2,
+      "right": 2,
+      "zoneTicks": 5,
+      "breakTicks": 1,
+      "stopAtrPct": 25,
+      "entryTicks": 2,
+      "rewardR": 2,
+      "ttlSeconds": 60,
+      "session": "Either"
+    },
+    "evidence": [
+      {
+        "id": "H1_EMA",
+        "timeframe": "H1",
+        "value": "100.1450000000",
+        "availableAt": "2026-12-01T14:00:00Z",
+        "barId": "af0ccb53c82a0a9dc7ef357de24488659d03bfaa1841d2c0d4d1ffbe45ac652a",
+        "version": "1.0.0"
+      },
+      {
+        "id": "H1_SLOPE",
+        "timeframe": "H1",
+        "value": "0.0100000000",
+        "availableAt": "2026-12-01T14:00:00Z",
+        "barId": "af0ccb53c82a0a9dc7ef357de24488659d03bfaa1841d2c0d4d1ffbe45ac652a",
+        "version": "1.0.0"
+      },
+      {
+        "id": "H4_EMA",
+        "timeframe": "H4",
+        "value": "100.1450000000",
+        "availableAt": "2026-12-01T12:00:00Z",
+        "barId": "b2c6720894423999b3e669d4ace279b3c56f2a94488f4c5ddf4deef29fe64ff3",
+        "version": "1.0.0"
+      },
+      {
+        "id": "H4_SLOPE",
+        "timeframe": "H4",
+        "value": "0.0100000000",
+        "availableAt": "2026-12-01T12:00:00Z",
+        "barId": "b2c6720894423999b3e669d4ace279b3c56f2a94488f4c5ddf4deef29fe64ff3",
+        "version": "1.0.0"
+      },
+      {
+        "id": "M15_PRIOR_EMA",
+        "timeframe": "M15",
+        "value": "100.0000000000",
+        "availableAt": "2026-12-01T13:45:00Z",
+        "barId": "4fb0132b6d7bc0a32b2bc91118bc3e35368c1e1b87d6fea6175f290ffd07e7cd",
+        "version": "1.0.0"
+      },
+      {
+        "id": "M15_PULLBACK",
+        "timeframe": "M15",
+        "value": "TOUCH",
+        "availableAt": "2026-12-01T14:00:00Z",
+        "barId": "86fa7381025c9c2a17562412e6e63855a2106a028764627ac706f3c28aeb635e",
+        "version": "1.0.0"
+      },
+      {
+        "id": "M5_BODY",
+        "timeframe": "M5",
+        "value": "0.05",
+        "availableAt": "2026-12-01T14:05:00Z",
+        "barId": "09e7b11b90ab2f9ba1bf9c544aae9cb3d9a3d6a253f4974c2aaaba2bab3e9dc1",
+        "version": "1.0.0"
+      },
+      {
+        "id": "M5_ATR",
+        "timeframe": "M5",
+        "value": "0.2141923752",
+        "availableAt": "2026-12-01T14:05:00Z",
+        "barId": "09e7b11b90ab2f9ba1bf9c544aae9cb3d9a3d6a253f4974c2aaaba2bab3e9dc1",
+        "version": "1.0.0"
+      },
+      {
+        "id": "M5_SWING_LOW",
+        "timeframe": "M5",
+        "value": "99.7",
+        "availableAt": "2026-12-01T13:55:00Z",
+        "barId": "fe0d81a6a4071d32a1b3c5437ba2e676f36b8a9072efbbefbb22c54a1208cdc3",
+        "version": "1.0.0"
+      }
+    ],
+    "reason": "SETUP",
+    "candidates": [
+      {
+        "candidateId": "419cd2631229aee88b537ab43b455609ee805afed686f0a3e32d5c16577e46a7",
+        "snapshotId": "b1ae16d917771472fc521876e49918dc466b121eb40882cd214fb381fd21d25a",
+        "strategyId": "trend_pullback_v1",
+        "strategyVersion": "1.0.0",
+        "symbol": "XAUUSD",
+        "side": "BUY",
+        "entryType": "MARKET",
+        "entryMin": "99.98",
+        "entryMax": "100.02",
+        "stopLoss": "99.64",
+        "takeProfit": "100.78",
+        "expiresAt": "2026-12-01T14:06:00Z",
+        "evidenceIds": [
+          "H1_EMA",
+          "H1_SLOPE",
+          "H4_EMA",
+          "H4_SLOPE",
+          "M15_PRIOR_EMA",
+          "M15_PULLBACK",
+          "M5_BODY",
+          "M5_ATR",
+          "M5_SWING_LOW"
+        ],
+        "invalidationCode": "SWING_BREAK",
+        "regime": "TREND"
+      }
+    ],
+    "entryEligible": false
+  },
+  {
+    "snapshotId": "2e6fffb63da5f0dc5b131cb3155b4f9c79ad6795a1738d1fae226feca0cea5c6",
+    "asOf": "2026-12-01T14:05:02Z",
+    "strategyId": "trend_pullback_v1",
+    "strategyVersion": "1.0.0",
+    "featureVersion": "1.0.0",
+    "parameters": {
+      "enabled": true,
+      "emaBars": 20,
+      "atrBars": 14,
+      "left": 2,
+      "right": 2,
+      "zoneTicks": 5,
+      "breakTicks": 1,
+      "stopAtrPct": 25,
+      "entryTicks": 2,
+      "rewardR": 2,
+      "ttlSeconds": 60,
+      "session": "Either"
+    },
+    "evidence": [
+      {
+        "id": "H1_EMA",
+        "timeframe": "H1",
+        "value": "99.8550000000",
+        "availableAt": "2026-12-01T14:00:00Z",
+        "barId": "b196e03e89fae5d54bb30d00f38d348f84cbf1134ff040005c2b57aac7920c88",
+        "version": "1.0.0"
+      },
+      {
+        "id": "H1_SLOPE",
+        "timeframe": "H1",
+        "value": "-0.0100000000",
+        "availableAt": "2026-12-01T14:00:00Z",
+        "barId": "b196e03e89fae5d54bb30d00f38d348f84cbf1134ff040005c2b57aac7920c88",
+        "version": "1.0.0"
+      },
+      {
+        "id": "H4_EMA",
+        "timeframe": "H4",
+        "value": "99.8550000000",
+        "availableAt": "2026-12-01T12:00:00Z",
+        "barId": "a65619a20cafdcd0924819699b32e33afd25eccc47268957c7b30d49a37227af",
+        "version": "1.0.0"
+      },
+      {
+        "id": "H4_SLOPE",
+        "timeframe": "H4",
+        "value": "-0.0100000000",
+        "availableAt": "2026-12-01T12:00:00Z",
+        "barId": "a65619a20cafdcd0924819699b32e33afd25eccc47268957c7b30d49a37227af",
+        "version": "1.0.0"
+      },
+      {
+        "id": "M15_PRIOR_EMA",
+        "timeframe": "M15",
+        "value": "100.0000000000",
+        "availableAt": "2026-12-01T13:45:00Z",
+        "barId": "4fb0132b6d7bc0a32b2bc91118bc3e35368c1e1b87d6fea6175f290ffd07e7cd",
+        "version": "1.0.0"
+      },
+      {
+        "id": "M15_PULLBACK",
+        "timeframe": "M15",
+        "value": "TOUCH",
+        "availableAt": "2026-12-01T14:00:00Z",
+        "barId": "86fa7381025c9c2a17562412e6e63855a2106a028764627ac706f3c28aeb635e",
+        "version": "1.0.0"
+      },
+      {
+        "id": "M5_BODY",
+        "timeframe": "M5",
+        "value": "-0.05",
+        "availableAt": "2026-12-01T14:05:00Z",
+        "barId": "a5a43436584cafca21a48ad7fb1228eec0b7a7a1c034b1e3ae714429f4d9215b",
+        "version": "1.0.0"
+      },
+      {
+        "id": "M5_ATR",
+        "timeframe": "M5",
+        "value": "0.2141923752",
+        "availableAt": "2026-12-01T14:05:00Z",
+        "barId": "a5a43436584cafca21a48ad7fb1228eec0b7a7a1c034b1e3ae714429f4d9215b",
+        "version": "1.0.0"
+      },
+      {
+        "id": "M5_SWING_HIGH",
+        "timeframe": "M5",
+        "value": "100.3",
+        "availableAt": "2026-12-01T13:55:00Z",
+        "barId": "7094a57378ff392661be1edf4471663ff9b15dc6489c31f76055903ec8ead682",
+        "version": "1.0.0"
+      }
+    ],
+    "reason": "SETUP",
+    "candidates": [
+      {
+        "candidateId": "0a1561d560aa9c4689f337e29756fd1500ba90104cc519194c0416e7b2f5b3a1",
+        "snapshotId": "2e6fffb63da5f0dc5b131cb3155b4f9c79ad6795a1738d1fae226feca0cea5c6",
+        "strategyId": "trend_pullback_v1",
+        "strategyVersion": "1.0.0",
+        "symbol": "XAUUSD",
+        "side": "SELL",
+        "entryType": "MARKET",
+        "entryMin": "99.98",
+        "entryMax": "100.02",
+        "stopLoss": "100.36",
+        "takeProfit": "99.22",
+        "expiresAt": "2026-12-01T14:06:00Z",
+        "evidenceIds": [
+          "H1_EMA",
+          "H1_SLOPE",
+          "H4_EMA",
+          "H4_SLOPE",
+          "M15_PRIOR_EMA",
+          "M15_PULLBACK",
+          "M5_BODY",
+          "M5_ATR",
+          "M5_SWING_HIGH"
+        ],
+        "invalidationCode": "SWING_BREAK",
+        "regime": "TREND"
+      }
+    ],
+    "entryEligible": false
+  }
+]

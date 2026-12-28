@@ -1,8 +1,8 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "Foundation",
-    "version": "1.0.0"
+    "title": "PAPER research",
+    "version": "1.1.0"
   },
   "components": {
     "securitySchemes": {
@@ -472,13 +472,321 @@
                         "H1",
                         "H4"
                       ]
+                    },
+                    "analysis": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "snapshotId": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 128
+                            },
+                            "asOf": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:Z))$"
+                            },
+                            "strategyId": {
+                              "type": "string",
+                              "const": "trend_pullback_v1"
+                            },
+                            "strategyVersion": {
+                              "type": "string",
+                              "const": "1.0.0"
+                            },
+                            "featureVersion": {
+                              "type": "string",
+                              "const": "1.0.0"
+                            },
+                            "parameters": {
+                              "type": "object",
+                              "properties": {
+                                "enabled": {
+                                  "type": "boolean",
+                                  "const": true
+                                },
+                                "emaBars": {
+                                  "type": "number",
+                                  "const": 20
+                                },
+                                "atrBars": {
+                                  "type": "number",
+                                  "const": 14
+                                },
+                                "left": {
+                                  "type": "number",
+                                  "const": 2
+                                },
+                                "right": {
+                                  "type": "number",
+                                  "const": 2
+                                },
+                                "zoneTicks": {
+                                  "type": "number",
+                                  "const": 5
+                                },
+                                "breakTicks": {
+                                  "type": "number",
+                                  "const": 1
+                                },
+                                "stopAtrPct": {
+                                  "type": "number",
+                                  "const": 25
+                                },
+                                "entryTicks": {
+                                  "type": "number",
+                                  "const": 2
+                                },
+                                "rewardR": {
+                                  "type": "number",
+                                  "const": 2
+                                },
+                                "ttlSeconds": {
+                                  "type": "number",
+                                  "const": 60
+                                },
+                                "session": {
+                                  "type": "string",
+                                  "const": "Either"
+                                }
+                              },
+                              "required": [
+                                "enabled",
+                                "emaBars",
+                                "atrBars",
+                                "left",
+                                "right",
+                                "zoneTicks",
+                                "breakTicks",
+                                "stopAtrPct",
+                                "entryTicks",
+                                "rewardR",
+                                "ttlSeconds",
+                                "session"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "evidence": {
+                              "maxItems": 9,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "enum": [
+                                      "H1_EMA",
+                                      "H1_SLOPE",
+                                      "H4_EMA",
+                                      "H4_SLOPE",
+                                      "M15_PRIOR_EMA",
+                                      "M15_PULLBACK",
+                                      "M5_BODY",
+                                      "M5_ATR",
+                                      "M5_SWING_LOW",
+                                      "M5_SWING_HIGH"
+                                    ]
+                                  },
+                                  "timeframe": {
+                                    "type": "string",
+                                    "enum": [
+                                      "M5",
+                                      "M15",
+                                      "H1",
+                                      "H4"
+                                    ]
+                                  },
+                                  "value": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "pattern": "^-?(?:0|[1-9]\\d{0,13})(?:\\.\\d{1,10})?$"
+                                      },
+                                      {
+                                        "type": "string",
+                                        "enum": [
+                                          "TOUCH",
+                                          "MISS"
+                                        ]
+                                      }
+                                    ]
+                                  },
+                                  "availableAt": {
+                                    "type": "string",
+                                    "format": "date-time",
+                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:Z))$"
+                                  },
+                                  "barId": {
+                                    "type": "string",
+                                    "pattern": "^[a-f0-9]{64}$"
+                                  },
+                                  "version": {
+                                    "type": "string",
+                                    "const": "1.0.0"
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "timeframe",
+                                  "value",
+                                  "availableAt",
+                                  "barId",
+                                  "version"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "reason": {
+                              "type": "string",
+                              "enum": [
+                                "WARMUP",
+                                "SESSION_CLOSED",
+                                "BIAS_CONFLICT",
+                                "NO_PULLBACK",
+                                "NO_TRIGGER",
+                                "NO_SWING",
+                                "SWING_BREAK",
+                                "EXPIRED",
+                                "INVALID_GEOMETRY",
+                                "SETUP"
+                              ]
+                            },
+                            "candidates": {
+                              "maxItems": 1,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "side": {
+                                    "type": "string",
+                                    "enum": [
+                                      "BUY",
+                                      "SELL"
+                                    ]
+                                  },
+                                  "entryMin": {
+                                    "type": "string",
+                                    "pattern": "^(?!0(?:\\.0+)?$)(?:0|[1-9]\\d{0,13})(?:\\.\\d{1,10})?$"
+                                  },
+                                  "entryMax": {
+                                    "type": "string",
+                                    "pattern": "^(?!0(?:\\.0+)?$)(?:0|[1-9]\\d{0,13})(?:\\.\\d{1,10})?$"
+                                  },
+                                  "stopLoss": {
+                                    "type": "string",
+                                    "pattern": "^(?!0(?:\\.0+)?$)(?:0|[1-9]\\d{0,13})(?:\\.\\d{1,10})?$"
+                                  },
+                                  "takeProfit": {
+                                    "type": "string",
+                                    "pattern": "^(?!0(?:\\.0+)?$)(?:0|[1-9]\\d{0,13})(?:\\.\\d{1,10})?$"
+                                  },
+                                  "candidateId": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 128
+                                  },
+                                  "snapshotId": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 128
+                                  },
+                                  "strategyId": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 128
+                                  },
+                                  "strategyVersion": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 128
+                                  },
+                                  "symbol": {
+                                    "type": "string",
+                                    "const": "XAUUSD"
+                                  },
+                                  "entryType": {
+                                    "type": "string",
+                                    "const": "MARKET"
+                                  },
+                                  "expiresAt": {
+                                    "type": "string",
+                                    "format": "date-time",
+                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:Z))$"
+                                  },
+                                  "evidenceIds": {
+                                    "minItems": 1,
+                                    "maxItems": 64,
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 128
+                                    }
+                                  },
+                                  "invalidationCode": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 128
+                                  },
+                                  "regime": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 128
+                                  }
+                                },
+                                "required": [
+                                  "side",
+                                  "entryMin",
+                                  "entryMax",
+                                  "stopLoss",
+                                  "takeProfit",
+                                  "candidateId",
+                                  "snapshotId",
+                                  "strategyId",
+                                  "strategyVersion",
+                                  "symbol",
+                                  "entryType",
+                                  "expiresAt",
+                                  "evidenceIds",
+                                  "invalidationCode",
+                                  "regime"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "entryEligible": {
+                              "type": "boolean",
+                              "const": false
+                            }
+                          },
+                          "required": [
+                            "snapshotId",
+                            "asOf",
+                            "strategyId",
+                            "strategyVersion",
+                            "featureVersion",
+                            "parameters",
+                            "evidence",
+                            "reason",
+                            "candidates",
+                            "entryEligible"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     }
                   },
                   "required": [
                     "snapshot",
                     "quote",
                     "spec",
-                    "series"
+                    "series",
+                    "analysis"
                   ],
                   "additionalProperties": false
                 }

@@ -8,7 +8,10 @@ import type {
 import type { paths } from "../../../packages/contracts/client";
 type View =
   paths["/api/v1/market/snapshot/latest"]["get"]["responses"][200]["content"]["application/json"];
-const props = defineProps<{ series: View["series"] }>();
+const props = defineProps<{
+  series: View["series"];
+  analysis: View["analysis"];
+}>();
 const tf = ref("M5");
 const zone = ref("Asia/Manila");
 const host = ref<HTMLDivElement>();
@@ -74,6 +77,21 @@ onMounted(async () => {
       wickDownColor: "#f58076",
       borderVisible: false,
     });
+    const setup = props.analysis?.candidates[0];
+    if (setup) {
+      for (const [title, price, color] of [
+        ["Entry min", setup.entryMin, "#efc378"],
+        ["Entry max", setup.entryMax, "#efc378"],
+        ["Stop", setup.stopLoss, "#fa9581"],
+        ["Target", setup.takeProfit, "#56d6b5"],
+      ] as const)
+        candles.createPriceLine({
+          title,
+          price: Number(price),
+          color,
+          lineWidth: 1,
+        });
+    }
     draw();
   } catch {
     error.value = true;

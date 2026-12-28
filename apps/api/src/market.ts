@@ -1,3 +1,4 @@
+import { research } from "../../../packages/storage/research";
 import {
   Controller,
   Get,
@@ -9,7 +10,7 @@ import {
 import { z } from "zod";
 import { intervals } from "../../../packages/contracts";
 import { FixtureReader } from "./auth";
-import { latest } from "./store";
+import { latest } from "../../../packages/storage/market";
 const account = z.strictObject({ accountId: z.string().min(1).max(64) });
 const bars = z
   .strictObject({
@@ -37,7 +38,8 @@ export class MarketController {
     const q = account.safeParse(query);
     if (!q.success) throw new UnprocessableEntityException();
     if (q.data.accountId !== "paper-1") throw new ForbiddenException();
-    return read();
+    const view = await read();
+    return { ...view, analysis: await research(view).catch(() => null) };
   }
   @Get("bars")
   @FixtureReader(true)

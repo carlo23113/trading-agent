@@ -217,3 +217,63 @@ export const contracts = {
   ApprovedIntent,
   Account,
 };
+
+export const baseline = object({
+  enabled: z.literal(true),
+  emaBars: z.literal(20),
+  atrBars: z.literal(14),
+  left: z.literal(2),
+  right: z.literal(2),
+  zoneTicks: z.literal(5),
+  breakTicks: z.literal(1),
+  stopAtrPct: z.literal(25),
+  entryTicks: z.literal(2),
+  rewardR: z.literal(2),
+  ttlSeconds: z.literal(60),
+  session: z.literal("Either"),
+});
+const evidence = object({
+  id: z.enum([
+    "H1_EMA",
+    "H1_SLOPE",
+    "H4_EMA",
+    "H4_SLOPE",
+    "M15_PRIOR_EMA",
+    "M15_PULLBACK",
+    "M5_BODY",
+    "M5_ATR",
+    "M5_SWING_LOW",
+    "M5_SWING_HIGH",
+  ]),
+  timeframe: intervals,
+  value: z.union([signed, z.enum(["TOUCH", "MISS"])]),
+  availableAt: utc,
+  barId: z.string().regex(/^[a-f0-9]{64}$/),
+  version: z.literal("1.0.0"),
+});
+export const Analysis = object({
+  snapshotId: id,
+  asOf: utc,
+  strategyId: z.literal("trend_pullback_v1"),
+  strategyVersion: z.literal("1.0.0"),
+  featureVersion: z.literal("1.0.0"),
+  parameters: baseline,
+  evidence: z.array(evidence).max(9),
+  reason: z.enum([
+    "WARMUP",
+    "SESSION_CLOSED",
+    "BIAS_CONFLICT",
+    "NO_PULLBACK",
+    "NO_TRIGGER",
+    "NO_SWING",
+    "SWING_BREAK",
+    "EXPIRED",
+    "INVALID_GEOMETRY",
+    "SETUP",
+  ]),
+  candidates: z.array(Candidate).max(1),
+  entryEligible: z.literal(false),
+});
+export const DashboardView = MarketView.extend({
+  analysis: Analysis.nullable(),
+});

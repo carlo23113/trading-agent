@@ -1,3 +1,5 @@
+import { replay } from "../scripts/replay";
+import { digest } from "../packages/trading-domain/market";
 import { startup } from "../packages/config/index";
 import { Client } from "pg";
 import { test, expect } from "@playwright/test";
@@ -17,8 +19,22 @@ test("paused read-only stack", async ({ page, request }) => {
   expect((await request.get(`${api}/health?mode=LIVE`)).status()).toBe(422);
   expect((await request.post(`${api}/execute`)).status()).toBe(404);
   await page.goto("http://127.0.0.1:3300");
+  await expect(async () => {
+    await page.reload();
+    await expect(page.getByText("No setup", { exact: true })).toBeVisible({
+      timeout: 1000,
+    });
+  }).toPass({ timeout: 30000 });
+  const panel = page.getByRole("article", { name: "Strategy evidence" });
+  await expect(panel.getByText("+0.0946")).toBeVisible();
+  await expect(panel.getByText("-0.0689")).toBeVisible();
+  await panel.getByText("Source bars and confirmation times").click();
+  await expect(panel.locator("tbody tr")).toHaveCount(8);
+  await expect(panel.getByText(/BIAS_CONFLICT/)).toBeVisible();
   await expect(page.getByText("PAPER · SIMULATED")).toBeVisible();
-  await expect(page.getByRole("heading")).toHaveText("Entries paused");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "Entries paused",
+  );
   await expect(page.getByText("Ready", { exact: true })).toBeVisible();
   expect(
     (
@@ -59,6 +75,50 @@ test("snapshot links are complete and immutable", async () => {
     await expect(
       db.query("UPDATE market_snapshots SET payload=payload WHERE hash=$1", [
         rows[0].hash,
+      ]),
+    ).rejects.toThrow("Immutable market data");
+  } finally {
+    await db.query("ROLLBACK");
+    await db.end();
+  }
+});
+
+test("one immutable worker report equals offline replay", async () => {
+  startup();
+  const report = replay();
+  const db = new Client({ connectionString: process.env.DATABASE_URL });
+  await db.connect();
+  try {
+    const query = `SELECT e.id,e.result,e."resultHash",s.enabled FROM strategy_evaluations e INNER JOIN strategies s ON s.id=e."strategyId" WHERE e."snapshotHash"=$1 AND s.key=$2 AND s.version=$3 AND e."featureVersion"=$4`;
+    const args = [
+      report.snapshotId,
+      report.strategyId,
+      report.strategyVersion,
+      report.featureVersion,
+    ];
+    await expect
+      .poll(async () => (await db.query(query, args)).rowCount, {
+        timeout: 15000,
+      })
+      .toBe(1);
+    const {
+      rows: [row],
+    } = await db.query(query, args);
+    expect(row.enabled).toBe(true);
+    expect(row.result).toEqual(report);
+    expect(row.resultHash).toBe(digest(report));
+    expect(
+      (
+        await db.query(
+          'SELECT 1 FROM strategy_candidates WHERE "evaluationId"=$1',
+          [row.id],
+        )
+      ).rowCount,
+    ).toBe(0);
+    await db.query("BEGIN");
+    await expect(
+      db.query("UPDATE strategy_evaluations SET result=result WHERE id=$1", [
+        row.id,
       ]),
     ).rejects.toThrow("Immutable market data");
   } finally {

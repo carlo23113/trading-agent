@@ -1,4 +1,4 @@
-import { ingestReplay } from "../src/store";
+import { ingestReplay } from "../../../packages/storage/market";
 import { createHash, randomUUID } from "node:crypto";
 import { Client } from "pg";
 import { startup } from "../../../packages/config";

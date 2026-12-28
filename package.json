@@ -37,6 +37,7 @@
     "init:local": "node scripts/init.mjs",
     "db:migrate:dev": "tsx scripts/migrate.ts",
     "db:seed:fixtures": "tsx apps/api/prisma/seed.ts",
+    "research:replay": "node --import tsx scripts/replay.ts",
     "generate": "tsx scripts/generate.ts && openapi-typescript packages/contracts/openapi.json -o packages/contracts/client.d.ts",
     "dev": "tsc -p tsconfig.build.json && sh scripts/stack.sh \"pnpm --filter @gold/web exec nuxt dev --host 127.0.0.1\"",
     "start:test": "FIXTURE_E2E=1 sh scripts/stack.sh \"HOST=127.0.0.1 PORT=3300 node apps/web/.output/server/index.mjs\"",
