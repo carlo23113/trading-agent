@@ -119,6 +119,7 @@ async function load(older = false) {
         ...page.bars,
       ];
     }
+    if (older) windowSize.value = 0;
     if (first || older) draw();
     else draw(false, true);
     if (!more.value) all.value = false;
@@ -192,19 +193,35 @@ const publications = computed(() =>
       })
     : [],
 );
+const windowSize = ref(250);
+const visible = ref(0);
+let fitFrame = 0;
+function showCandles(size: number) {
+  windowSize.value = size;
+  cancelAnimationFrame(fitFrame);
+  fitFrame = requestAnimationFrame(() => {
+    const count = bars.value.length;
+    if (!chart || !count || disposed) return;
+    const width = Math.min(count, size || count);
+    chart
+      .timeScale()
+      .setVisibleLogicalRange({ from: count - width, to: count - 1 });
+  });
+}
 function draw(fit = true, replace = false) {
   if (!chart || !candles) return;
   const formatter = format.value;
   const timeLabel = (time: Time) => formatter.format(Number(time) * 1000);
-  chart.applyOptions({
-    localization: { timeFormatter: timeLabel },
-    timeScale: {
-      minBarSpacing: 0.001,
-      timeVisible: true,
-      secondsVisible: false,
-      tickMarkFormatter: timeLabel,
-    },
-  });
+  if (fit)
+    chart.applyOptions({
+      localization: { timeFormatter: timeLabel },
+      timeScale: {
+        minBarSpacing: 0.001,
+        timeVisible: true,
+        secondsVisible: false,
+        tickMarkFormatter: timeLabel,
+      },
+    });
   const points = bars.value;
   const point = (b: (typeof points)[number]) => ({
     time: (Date.parse(b.openAt) / 1000) as UTCTimestamp,
@@ -225,7 +242,10 @@ function draw(fit = true, replace = false) {
     candles.update(point(points.at(-1)!));
   } else candles.setData(points.map(point));
   markers?.setMarkers(publications.value);
-  if (fit) chart.timeScale().fitContent();
+  if (fit) {
+    if (props.demoSymbol) showCandles(windowSize.value);
+    else chart.timeScale().fitContent();
+  }
 }
 watch([tf, zone], () => draw());
 watch(
@@ -265,6 +285,15 @@ onMounted(async () => {
       wickDownColor: "#f58076",
       borderVisible: false,
     });
+    chart.timeScale().subscribeVisibleLogicalRangeChange((range) => {
+      visible.value = range
+        ? Math.max(
+            0,
+            Math.min(bars.value.length, Math.floor(range.to + 0.001) + 1) -
+              Math.max(0, Math.ceil(range.from - 0.001)),
+          )
+        : 0;
+    });
     markers = createSeriesMarkers(candles, []);
     const setup = props.analysis?.candidates[0];
     if (setup) {
@@ -289,6 +318,7 @@ onMounted(async () => {
 onBeforeUnmount(() => {
   disposed = true;
   clearTimeout(refresh);
+  cancelAnimationFrame(fitFrame);
   chart?.remove();
 });
 </script>
@@ -310,7 +340,15 @@ onBeforeUnmount(() => {
     </select>
   </div>
   <div class="tools" v-if="demoSymbol">
-    <button @click="draw()">Fit loaded</button>
+    <button
+      v-for="size in [100, 250, 500, 1000]"
+      :key="size"
+      :aria-pressed="visible === size"
+      @click="showCandles(size)"
+    >
+      {{ size }} candles
+    </button>
+    <button @click="showCandles(0)">Fit loaded</button>
     <button
       v-if="more"
       :disabled="loading || all || !fresh"
@@ -336,8 +374,8 @@ onBeforeUnmount(() => {
   </div>
   <p v-if="bars.length" aria-live="polite">
     <template v-if="demoDigits !== undefined"
-      >{{ bars.length - 1 }} closed {{ tf }} bars · Forming candle
-      opened</template
+      >{{ visible }} visible · {{ bars.length - 1 }} closed {{ tf }} bars ·
+      Forming candle opened</template
     >
     <template v-else
       >{{ bars.length }} closed {{ tf }} bars · Last close</template

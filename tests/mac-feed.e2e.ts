@@ -188,7 +188,17 @@ test("moves from historical replay to read-only demo data and labels feed loss",
   await page.getByRole("button", { name: "M1", exact: true }).click();
   await expect(page.getByText(/99 closed M1 bars/)).toBeVisible();
   await page.getByRole("button", { name: "Load all", exact: true }).click();
-  await expect(page.getByText(/199 closed M1 bars/)).toBeVisible();
+  await expect(
+    page.getByText(/200 visible · 199 closed M1 bars/),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "100 candles", exact: true }).click();
+  await expect(
+    page.getByText(/100 visible · 199 closed M1 bars/),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Fit loaded", exact: true }).click();
+  await expect(
+    page.getByText(/200 visible · 199 closed M1 bars/),
+  ).toBeVisible();
   await expect(
     page.getByRole("button", { name: "MN1", exact: true }),
   ).toBeVisible();
