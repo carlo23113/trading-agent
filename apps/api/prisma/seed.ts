@@ -1,3 +1,4 @@
+import { ingestReplay } from "../src/store";
 import { createHash, randomUUID } from "node:crypto";
 import { Client } from "pg";
 import { startup } from "../../../packages/config";
@@ -11,6 +12,8 @@ async function seed() {
   const db = new Client({ connectionString: process.env.DATABASE_URL });
   await db.connect();
   try {
+    await db.query("BEGIN");
+    const snapshot = await ingestReplay(db);
     const result = await db.query(
       "INSERT INTO datasets(id,manifest,checksum,source) VALUES ($1,$2,$3,'SIMULATED') ON CONFLICT(checksum) DO NOTHING",
       [
@@ -19,7 +22,8 @@ async function seed() {
         createHash("sha256").update(manifest).digest("hex"),
       ],
     );
-    console.log({ inserted: result.rowCount });
+    await db.query("COMMIT");
+    console.log({ inserted: result.rowCount, snapshot });
   } finally {
     await db.end();
   }

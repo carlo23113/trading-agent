@@ -4,6 +4,195 @@
  */
 
 export interface paths {
+    "/api/v1/market/snapshot/latest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query: {
+                    accountId: "paper-1";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Process status */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            snapshot: {
+                                id: string;
+                                /** Format: date-time */
+                                asOf: string;
+                                /** @constant */
+                                symbol: "XAUUSD";
+                                /** @enum {string} */
+                                source: "SIMULATED" | "DEMO_BROKER";
+                                bars: {
+                                    [key: string]: string[];
+                                };
+                                quoteId: string;
+                                specId: string;
+                                featureVersion: string;
+                                features: {
+                                    [key: string]: {
+                                        value: number;
+                                        /** Format: date-time */
+                                        availableAt: string;
+                                        version: string;
+                                    };
+                                };
+                                regime: string;
+                                macroSnapshotId: string;
+                                missing: string[];
+                                /** @enum {string} */
+                                freshness: "FRESH" | "STALE" | "UNKNOWN";
+                                /** @enum {string} */
+                                status: "READY" | "UNAVAILABLE";
+                            };
+                            quote: {
+                                bid: string;
+                                ask: string;
+                                /** Format: date-time */
+                                brokerAt: string;
+                                /** Format: date-time */
+                                receivedAt: string;
+                                sequence: number;
+                                /** @enum {string} */
+                                source: "SIMULATED" | "DEMO_BROKER";
+                            };
+                            spec: {
+                                /** @constant */
+                                symbol: "XAUUSD";
+                                /** @enum {string} */
+                                brokerSymbol: "XAUUSD" | "XAUUSD.demo";
+                                digits: number;
+                                point: string;
+                                tickSize: string;
+                                tickValue: string;
+                                contractSize: string;
+                                volumeMin: string;
+                                volumeMax: string;
+                                volumeStep: string;
+                                stopsLevel: number;
+                                freezeLevel: number;
+                                allowedFilling: string[];
+                                allowedOperations: ("OPEN" | "REDUCE" | "MODIFY_PROTECTION" | "CLOSE" | "CANCEL")[];
+                                marginCurrency: string;
+                                profitCurrency: string;
+                                version: string;
+                                /** Format: date-time */
+                                capturedAt: string;
+                            };
+                            series: {
+                                [key: string]: {
+                                    /** @enum {string} */
+                                    source: "SIMULATED" | "DEMO_BROKER";
+                                    /** @enum {string} */
+                                    brokerSymbol: "XAUUSD" | "XAUUSD.demo";
+                                    /** @enum {string} */
+                                    timeframe: "M5" | "M15" | "H1" | "H4" | "D1";
+                                    /** Format: date-time */
+                                    openAt: string;
+                                    /** Format: date-time */
+                                    closeAt: string;
+                                    /** Format: date-time */
+                                    availableAt: string;
+                                    open: string;
+                                    high: string;
+                                    low: string;
+                                    close: string;
+                                    tickVolume: number;
+                                    spreadPoints: number;
+                                    /** @constant */
+                                    closed: true;
+                                    revision: number;
+                                }[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/market/bars": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query: {
+                    symbol: string;
+                    tf: string;
+                    from: string;
+                    to: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Process status */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {string} */
+                            source: "SIMULATED" | "DEMO_BROKER";
+                            /** @enum {string} */
+                            brokerSymbol: "XAUUSD" | "XAUUSD.demo";
+                            /** @enum {string} */
+                            timeframe: "M5" | "M15" | "H1" | "H4" | "D1";
+                            /** Format: date-time */
+                            openAt: string;
+                            /** Format: date-time */
+                            closeAt: string;
+                            /** Format: date-time */
+                            availableAt: string;
+                            open: string;
+                            high: string;
+                            low: string;
+                            close: string;
+                            tickVolume: number;
+                            spreadPoints: number;
+                            /** @constant */
+                            closed: true;
+                            revision: number;
+                        }[];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/health": {
         parameters: {
             query?: never;

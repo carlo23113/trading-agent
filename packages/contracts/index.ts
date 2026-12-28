@@ -3,13 +3,14 @@ import Decimal from "decimal.js";
 const object = z.strictObject;
 const id = z.string().trim().min(1).max(128);
 const utc = z.iso.datetime({ precision: 0 });
+const alias = z.enum(["XAUUSD", "XAUUSD.demo"]);
 const price = z
   .string()
   .regex(/^(?!0(?:\.0+)?$)(?:0|[1-9]\d{0,13})(?:\.\d{1,10})?$/);
 const count = z.int().nonnegative();
-const source = z.literal("SIMULATED");
+const source = z.enum(["SIMULATED", "DEMO_BROKER"]);
 const symbol = z.literal("XAUUSD");
-const timeframe = z.enum(["M5", "M15", "H1", "H4", "D1"]);
+export const timeframe = z.enum(["M5", "M15", "H1", "H4", "D1"]);
 const ids = z
   .array(id)
   .max(64)
@@ -18,14 +19,18 @@ const side = z.enum(["BUY", "SELL"]);
 export const Quote = object({
   bid: price,
   ask: price,
-  brokerAt: utc,
-  receivedAt: utc,
+  brokerAt: z.iso.datetime(),
+  receivedAt: z.iso.datetime(),
   sequence: count,
   source,
-}).refine((q) => new Decimal(q.ask).gte(q.bid));
+}).refine(
+  (q) =>
+    Date.parse(q.brokerAt) <= Date.parse(q.receivedAt) &&
+    new Decimal(q.ask).gte(q.bid),
+);
 export const Bar = object({
   source,
-  brokerSymbol: symbol,
+  brokerSymbol: alias,
   timeframe,
   openAt: utc,
   closeAt: utc,
@@ -55,7 +60,7 @@ const operation = z.enum([
 ]);
 export const InstrumentSpec = object({
   symbol,
-  brokerSymbol: symbol,
+  brokerSymbol: alias,
   digits: count,
   point: price,
   tickSize: price,
@@ -175,7 +180,34 @@ export const Account = object({
   tradeMode: z.literal("SIMULATED"),
   brokerServer: z.literal("FIXTURE"),
 });
+const signed = z.string().regex(/^-?(?:0|[1-9]\d{0,13})(?:\.\d{1,10})?$/);
+export const AccountSnapshot = object({
+  accountId: id,
+  mode: z.enum(["PAPER", "DEMO"]),
+  source,
+  brokerServer: id,
+  currency: z.string().regex(/^[A-Z]{3}$/),
+  brokerAt: utc,
+  equity: signed,
+  balance: signed,
+  availableMargin: signed,
+  marginUsed: z.string().regex(/^(?:0|[1-9]\d{0,13})(?:\.\d{1,10})?$/),
+  positionsFingerprint: id,
+  ordersFingerprint: id,
+}).refine((a) =>
+  a.mode === "PAPER"
+    ? a.source === "SIMULATED" && a.brokerServer === "FIXTURE"
+    : a.source === "DEMO_BROKER" && a.brokerServer !== "FIXTURE",
+);
+export const intervals = z.enum(["M5", "M15", "H1", "H4"]);
+export const MarketView = object({
+  snapshot: MarketSnapshot,
+  quote: Quote,
+  spec: InstrumentSpec,
+  series: z.record(intervals, z.array(Bar).min(1).max(48)),
+});
 export const contracts = {
+  AccountSnapshot,
   Quote,
   Bar,
   InstrumentSpec,

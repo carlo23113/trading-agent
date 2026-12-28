@@ -38,12 +38,12 @@
     "db:migrate:dev": "tsx scripts/migrate.ts",
     "db:seed:fixtures": "tsx apps/api/prisma/seed.ts",
     "generate": "tsx scripts/generate.ts && openapi-typescript packages/contracts/openapi.json -o packages/contracts/client.d.ts",
-    "dev": "tsc -p tsconfig.build.json && node dist/scripts/check.js && concurrently -k \"pnpm --filter @gold/web exec nuxt dev --host 127.0.0.1\" \"node dist/apps/api/src/main.js\" \"node dist/apps/worker/src/main.js\" \"cd services/analysis && uv run --locked uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-access-log\"",
-    "start:test": "node dist/scripts/check.js && concurrently -k \"HOST=127.0.0.1 PORT=3000 node apps/web/.output/server/index.mjs\" \"node dist/apps/api/src/main.js\" \"node dist/apps/worker/src/main.js\" \"cd services/analysis && uv run --locked uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-access-log\"",
-    "lint": "prettier --check . && biome lint apps/api/src apps/worker/src packages/*/*.ts scripts tests && cd services/analysis && uv run --locked ruff check app tests && uv run --locked ruff format --check app tests",
-    "typecheck": "tsc --noEmit && pnpm --filter @gold/web exec nuxt typecheck && cd services/analysis && uv run --locked mypy --strict app",
-    "test": "vitest run --dir tests && cd services/analysis && uv run --locked pytest -q",
+    "dev": "tsc -p tsconfig.build.json && sh scripts/stack.sh \"pnpm --filter @gold/web exec nuxt dev --host 127.0.0.1\"",
+    "start:test": "FIXTURE_E2E=1 sh scripts/stack.sh \"HOST=127.0.0.1 PORT=3300 node apps/web/.output/server/index.mjs\"",
+    "lint": "prettier --check . && biome lint apps/api/src apps/worker/src packages/*/*.ts scripts tests && sh scripts/python-service.sh analysis ruff check app tests && sh scripts/python-service.sh analysis ruff format --check app tests && sh scripts/python-service.sh mt5-bridge ruff check app tests && sh scripts/python-service.sh mt5-bridge ruff format --check app tests",
+    "typecheck": "tsc --noEmit && pnpm --filter @gold/web exec nuxt typecheck && sh scripts/python-service.sh analysis mypy --strict app && sh scripts/python-service.sh mt5-bridge mypy --strict app",
+    "test": "vitest run --dir tests && sh scripts/python-service.sh analysis pytest -q && sh scripts/python-service.sh mt5-bridge pytest -q",
     "test:e2e": "pnpm build && playwright test",
-    "build": "tsc -p tsconfig.build.json && pnpm --filter @gold/web exec nuxt build && cd services/analysis && uv run --locked python -m compileall -q app"
+    "build": "tsc -p tsconfig.build.json && pnpm --filter @gold/web exec nuxt build && sh scripts/python-service.sh analysis python -m compileall -q app && sh scripts/python-service.sh mt5-bridge python -m compileall -q app"
   }
 }

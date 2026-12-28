@@ -1,12 +1,90 @@
 datasource db {
   provider = "postgresql"
-  url = env("DATABASE_URL")
+  url      = env("DATABASE_URL")
 }
+
 model Dataset {
-  id String @id @default(uuid()) @db.Uuid
-  manifest Json @db.JsonB
-  checksum String @unique
-  source String
-  createdAt DateTime @default(now()) @db.Timestamptz(6) @map("created_at")
+  id        String   @id @default(uuid()) @db.Uuid
+  manifest  Json     @db.JsonB
+  checksum  String   @unique
+  source    String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
   @@map("datasets")
+}
+
+model Bar {
+  id          String   @id @default(uuid()) @db.Uuid
+  feed        String
+  tf          String
+  openAt      DateTime @db.Timestamptz(6)
+  closeAt     DateTime @db.Timestamptz(6)
+  availableAt DateTime @db.Timestamptz(6)
+  open        Decimal  @db.Decimal(24, 10)
+  high        Decimal  @db.Decimal(24, 10)
+  low         Decimal  @db.Decimal(24, 10)
+  close       Decimal  @db.Decimal(24, 10)
+  revision    Int
+  payload     Json
+  hash        String   @unique
+
+  @@unique([feed, tf, openAt, revision])
+  @@map("bars")
+}
+
+model Quote {
+  id         String     @id @default(uuid()) @db.Uuid
+  feed       String
+  bid        Decimal    @db.Decimal(24, 10)
+  ask        Decimal    @db.Decimal(24, 10)
+  brokerAt   DateTime   @db.Timestamptz(6)
+  receivedAt DateTime   @db.Timestamptz(6)
+  sequence   BigInt
+  payload    Json
+  hash       String     @unique
+  snapshots  Snapshot[]
+
+  @@unique([feed, brokerAt, sequence])
+  @@map("quotes")
+}
+
+model Instrument {
+  id         String     @id @default(uuid()) @db.Uuid
+  feed       String
+  version    String
+  capturedAt DateTime   @db.Timestamptz(6)
+  payload    Json
+  hash       String     @unique
+  snapshots  Snapshot[]
+
+  @@unique([feed, version])
+  @@map("instrument_specs")
+}
+
+model AccountSnapshot {
+  id        String     @id @default(uuid()) @db.Uuid
+  feed      String
+  brokerAt  DateTime   @db.Timestamptz(6)
+  payload   Json
+  hash      String     @unique
+  snapshots Snapshot[]
+
+  @@map("account_snapshots")
+}
+
+model Snapshot {
+  id          String          @id @default(uuid()) @db.Uuid
+  feed        String
+  asOf        DateTime        @db.Timestamptz(6)
+  hash        String          @unique
+  quoteHash   String
+  specHash    String
+  accountHash String
+  quote       Quote           @relation(fields: [quoteHash], references: [hash])
+  spec        Instrument      @relation(fields: [specHash], references: [hash])
+  account     AccountSnapshot @relation(fields: [accountHash], references: [hash])
+  payload     Json
+
+  @@unique([feed, asOf])
+  @@map("market_snapshots")
 }

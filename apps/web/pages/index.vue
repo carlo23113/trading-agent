@@ -1,10 +1,13 @@
 <script setup lang="ts">
 import createClient from "openapi-fetch";
 import type { paths } from "../../../packages/contracts/client";
-const origin = useRuntimeConfig().apiOrigin;
+const origin =
+  process.env.FIXTURE_E2E === "1"
+    ? "http://127.0.0.1:3310"
+    : "http://127.0.0.1:3100";
 const { data } = await useAsyncData("probes", async () => {
-  if (!import.meta.server || origin !== "http://127.0.0.1:3100")
-    return { online: false, ready: false };
+  if (!import.meta.server)
+    return { online: false, ready: false, replay: null, lag: 0 };
   const api = createClient<paths>({ baseUrl: origin, redirect: "error" });
   const health = await api
     .GET("/api/v1/health", { signal: AbortSignal.timeout(2000) })
@@ -20,7 +23,31 @@ const { data } = await useAsyncData("probes", async () => {
         .GET("/api/v1/ready", { signal: AbortSignal.timeout(6000) })
         .catch(() => null)
     : null;
-  return { online, ready: readiness?.data?.ready === true };
+  const market =
+    online && process.env.MARKET_READ_TOKEN
+      ? await api
+          .GET("/api/v1/market/snapshot/latest", {
+            params: { query: { accountId: "paper-1" } },
+            headers: {
+              Authorization: "Bearer " + process.env.MARKET_READ_TOKEN,
+            },
+            signal: AbortSignal.timeout(4000),
+          })
+          .catch(() => null)
+      : null;
+  const view = market?.data;
+  const replay =
+    view?.snapshot.source === "SIMULATED" && view.quote.source === "SIMULATED"
+      ? view
+      : null;
+  return {
+    online,
+    ready: readiness?.data?.ready === true,
+    replay,
+    lag: replay
+      ? Math.floor((Date.now() - Date.parse(replay.quote.brokerAt)) / 1000)
+      : 0,
+  };
 });
 </script>
 <template>
@@ -34,6 +61,26 @@ const { data } = await useAsyncData("probes", async () => {
       <h1>{{ data?.online ? "Entries paused" : "Status unavailable" }}</h1>
       <p>Fixture environment · No broker connected</p>
     </section>
+    <article v-if="data?.replay">
+      <div class="ticker">
+        <strong>XAUUSD</strong> Bid {{ data.replay.quote.bid }} · Ask
+        {{ data.replay.quote.ask }}
+      </div>
+      <p class="warning">
+        Historical simulation ·
+        {{ data.lag > 3 ? "Stale" : "Outside live use" }} ·
+        {{ data.lag.toLocaleString("en-US") }} s from wall clock · Calendar
+        unavailable
+      </p>
+      <MarketChart :series="data.replay.series" />
+      <p class="stamp">
+        Snapshot {{ data.replay.snapshot.id.slice(0, 12) }} ·
+        {{ data.replay.snapshot.asOf }} · No entry eligibility
+      </p>
+    </article>
+    <p v-else role="status">
+      Market snapshot unavailable. Check API and fixture seed.
+    </p>
     <dl>
       <div>
         <dt>Control plane</dt>
@@ -45,7 +92,7 @@ const { data } = await useAsyncData("probes", async () => {
       </div>
       <div>
         <dt>Market data</dt>
-        <dd>Unavailable</dd>
+        <dd>{{ data?.replay ? "Fixture replay" : "Unavailable" }}</dd>
       </div>
       <div>
         <dt>Execution</dt>
@@ -113,13 +160,13 @@ b {
   border-radius: 20px;
 }
 section {
-  padding: 10vh 0;
+  padding: 30px 0 12px;
 }
 small {
   letter-spacing: 0.18em;
 }
 h1 {
-  font-size: clamp(40px, 7vw, 84px);
+  font-size: clamp(32px, 5vw, 56px);
   letter-spacing: -0.055em;
   margin: 12px 0;
 }
@@ -139,5 +186,25 @@ dl {
 dd {
   margin: 10px 0 0;
   font-size: 22px;
+}
+article {
+  padding: 22px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  margin-bottom: 24px;
+}
+.ticker {
+  font-variant-numeric: tabular-nums;
+}
+.ticker strong {
+  margin-right: 20px;
+}
+.warning {
+  color: var(--accent);
+  font-size: 14px;
+}
+.stamp {
+  font-size: 12px;
+  overflow-wrap: anywhere;
 }
 </style>

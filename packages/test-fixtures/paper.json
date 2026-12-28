@@ -54,7 +54,9 @@
     "source": "SIMULATED",
     "asOf": "2026-12-01T14:05:01Z",
     "symbol": "XAUUSD",
-    "bars": { "M5": ["bar-1"] },
+    "bars": {
+      "M5": ["bar-1"]
+    },
     "quoteId": "quote-1",
     "specId": "spec-1",
     "featureVersion": "0",
@@ -110,5 +112,19 @@
     "evidenceIds": ["h1-trend-1", "m5-trigger-1"],
     "invalidationCode": "SWING_BREAK",
     "regime": "TREND"
+  },
+  "AccountSnapshot": {
+    "accountId": "paper-1",
+    "mode": "PAPER",
+    "source": "SIMULATED",
+    "brokerServer": "FIXTURE",
+    "currency": "USD",
+    "brokerAt": "2026-12-01T14:05:00Z",
+    "equity": "10000.00",
+    "balance": "10000.00",
+    "availableMargin": "10000.00",
+    "marginUsed": "0",
+    "positionsFingerprint": "empty",
+    "ordersFingerprint": "empty"
   }
 }

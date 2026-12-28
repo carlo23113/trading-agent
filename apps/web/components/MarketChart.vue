@@ -1,0 +1,195 @@
+<script setup lang="ts">
+import type {
+  IChartApi,
+  ISeriesApi,
+  UTCTimestamp,
+  Time,
+} from "lightweight-charts";
+import type { paths } from "../../../packages/contracts/client";
+type View =
+  paths["/api/v1/market/snapshot/latest"]["get"]["responses"][200]["content"]["application/json"];
+const props = defineProps<{ series: View["series"] }>();
+const tf = ref("M5");
+const zone = ref("Asia/Manila");
+const host = ref<HTMLDivElement>();
+const error = ref(false);
+let chart: IChartApi | undefined;
+let candles: ISeriesApi<"Candlestick"> | undefined;
+const bars = computed(() => props.series[tf.value] ?? []);
+const format = computed(
+  () =>
+    new Intl.DateTimeFormat("en-GB", {
+      timeZone: zone.value,
+      month: "short",
+      day: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    }),
+);
+function draw() {
+  if (!chart || !candles) return;
+  const formatter = format.value;
+  const timeLabel = (time: Time) => formatter.format(Number(time) * 1000);
+  chart.applyOptions({
+    localization: { timeFormatter: timeLabel },
+    timeScale: {
+      timeVisible: true,
+      secondsVisible: false,
+      tickMarkFormatter: timeLabel,
+    },
+  });
+  candles.setData(
+    bars.value.map((b) => ({
+      time: (Date.parse(b.openAt) / 1000) as UTCTimestamp,
+      open: Number(b.open),
+      high: Number(b.high),
+      low: Number(b.low),
+      close: Number(b.close),
+    })),
+  );
+  chart.timeScale().fitContent();
+}
+watch([tf, zone], draw);
+onMounted(async () => {
+  try {
+    const { createChart, CandlestickSeries, ColorType } =
+      await import("lightweight-charts");
+    if (!host.value) return;
+    chart = createChart(host.value, {
+      autoSize: true,
+      layout: {
+        background: { type: ColorType.Solid, color: "#101a22" },
+        textColor: "#c6d3dc",
+      },
+      grid: {
+        vertLines: { color: "#1e2a34" },
+        horzLines: { color: "#23313d" },
+      },
+    });
+    candles = chart.addSeries(CandlestickSeries, {
+      upColor: "#45ccae",
+      downColor: "#f58076",
+      wickUpColor: "#45ccae",
+      wickDownColor: "#f58076",
+      borderVisible: false,
+    });
+    draw();
+  } catch {
+    error.value = true;
+  }
+});
+onBeforeUnmount(() => chart?.remove());
+</script>
+<template>
+  <div class="tools">
+    <button
+      v-for="key in ['M5', 'M15', 'H1', 'H4']"
+      :key="key"
+      :aria-pressed="tf === key"
+      @click="tf = key"
+    >
+      {{ key }}
+    </button>
+    <select v-model="zone" aria-label="Time zone">
+      <option value="Asia/Manila">Manila (PHT)</option>
+      <option>UTC</option>
+    </select>
+  </div>
+  <p aria-live="polite">
+    {{ bars.length }} closed {{ tf }} bars · Last close
+    {{ format.format(Date.parse(bars.at(-1)?.closeAt ?? "")) }}
+    {{ zone === "UTC" ? "UTC" : "PHT" }}
+  </p>
+  <div
+    ref="host"
+    class="plot"
+    role="img"
+    :aria-label="'Simulated XAUUSD ' + tf + ' candles'"
+  ></div>
+  <p v-if="error">Chart unavailable</p>
+  <details>
+    <summary>Closed candle data</summary>
+    <table>
+      <thead>
+        <tr>
+          <th
+            v-for="label in [
+              'Open time',
+              'Open',
+              'High',
+              'Low',
+              'Close',
+              'Ticks',
+            ]"
+            :key="label"
+          >
+            {{ label }}
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr v-for="bar in bars" :key="bar.openAt">
+          <td>{{ format.format(Date.parse(bar.openAt)) }}</td>
+          <td>{{ bar.open }}</td>
+          <td>{{ bar.high }}</td>
+          <td>{{ bar.low }}</td>
+          <td>{{ bar.close }}</td>
+          <td>{{ bar.tickVolume }}</td>
+        </tr>
+      </tbody>
+    </table>
+  </details>
+  <a href="https://www.tradingview.com/" rel="noreferrer"
+    >Lightweight Charts™ © TradingView, Inc.</a
+  >
+</template>
+<style scoped>
+.tools {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+button,
+select {
+  background: transparent;
+  color: var(--ink);
+  border: 1px solid var(--line);
+  padding: 9px 13px;
+  cursor: pointer;
+  border-radius: 6px;
+}
+button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--bg);
+}
+select {
+  margin-left: auto;
+}
+.plot {
+  height: clamp(280px, 40vh, 460px);
+  border-radius: 8px;
+  overflow: hidden;
+}
+details {
+  overflow: auto;
+  margin: 14px 0;
+}
+summary {
+  cursor: pointer;
+}
+table {
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+td,
+th {
+  padding: 6px;
+  white-space: nowrap;
+}
+a,
+p {
+  font-size: 13px;
+}
+</style>

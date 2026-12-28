@@ -1,0 +1,16 @@
+[project]
+name = "demo-reads"
+version = "0.1.0"
+requires-python = "==3.12.*"
+dependencies = [
+    "fastapi==0.135.1",
+    "uvicorn==0.41.0",
+    "pydantic==2.12.5",
+    "metatrader5==5.0.6231 ; sys_platform == 'win32'",
+]
+
+[dependency-groups]
+dev = ["pytest==9.0.2","httpx==0.28.1","ruff==0.15.5","mypy==1.19.1"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]

@@ -1,3 +1,4 @@
+import { MarketController } from "./market";
 import "reflect-metadata";
 import { randomUUID } from "node:crypto";
 import {
@@ -21,7 +22,8 @@ function failure(res: Response, code: number) {
   const message: Record<number, string> = {
     401: "Authentication required",
     404: "Route unavailable",
-    422: "No input expected",
+    403: "Fixture account required",
+    422: "Check query, timeframe and UTC range. No request body allowed",
     429: "Retry later",
     503: "Check migrations, PostgreSQL, Redis and analysis",
   };
@@ -56,13 +58,19 @@ class Health {
     db.on("error", () => {});
     try {
       await db.connect();
-      await db.query("SELECT 1 FROM datasets LIMIT 1");
+      if (!(await db.query("SELECT 1 FROM market_snapshots LIMIT 1")).rowCount)
+        throw Error();
       await redis.connect();
       await redis.withCommandOptions({ timeout: 1500 }).ping();
-      const analysis = await fetch("http://127.0.0.1:8000/internal/v1/ready", {
-        signal: AbortSignal.timeout(1500),
-        redirect: "error",
-      });
+      const analysis = await fetch(
+        process.env.FIXTURE_E2E === "1"
+          ? "http://127.0.0.1:8300/internal/v1/ready"
+          : "http://127.0.0.1:8000/internal/v1/ready",
+        {
+          signal: AbortSignal.timeout(1500),
+          redirect: "error",
+        },
+      );
       if (!analysis.ok || (await analysis.json()).ready !== true) throw Error();
       return { ready: true };
     } catch {
@@ -73,7 +81,7 @@ class Health {
     }
   }
 }
-@Module({ controllers: [Health] })
+@Module({ controllers: [Health, MarketController] })
 class Api {}
 async function main() {
   const app = await NestFactory.create(Api, {
@@ -100,13 +108,13 @@ async function main() {
   app.use((req: Request, res: Response, next: () => void) => {
     res.setHeader("Cache-Control", "no-store");
     if (
-      req.url.includes("?") ||
+      (req.url.includes("?") && !req.path.startsWith("/api/v1/market/")) ||
       req.headers["transfer-encoding"] ||
       Number(req.headers["content-length"] ?? 0) !== 0
     )
       return failure(res, 422);
     next();
   });
-  await app.listen(3100, "127.0.0.1");
+  await app.listen(process.env.FIXTURE_E2E === "1" ? 3310 : 3100, "127.0.0.1");
 }
 void main();

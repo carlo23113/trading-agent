@@ -1,6 +1,86 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$defs": {
+    "AccountSnapshot": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "accountId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "PAPER",
+            "DEMO"
+          ]
+        },
+        "source": {
+          "type": "string",
+          "enum": [
+            "SIMULATED",
+            "DEMO_BROKER"
+          ]
+        },
+        "brokerServer": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "currency": {
+          "type": "string",
+          "pattern": "^[A-Z]{3}$"
+        },
+        "brokerAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:Z))$"
+        },
+        "equity": {
+          "type": "string",
+          "pattern": "^-?(?:0|[1-9]\\d{0,13})(?:\\.\\d{1,10})?$"
+        },
+        "balance": {
+          "type": "string",
+          "pattern": "^-?(?:0|[1-9]\\d{0,13})(?:\\.\\d{1,10})?$"
+        },
+        "availableMargin": {
+          "type": "string",
+          "pattern": "^-?(?:0|[1-9]\\d{0,13})(?:\\.\\d{1,10})?$"
+        },
+        "marginUsed": {
+          "type": "string",
+          "pattern": "^(?:0|[1-9]\\d{0,13})(?:\\.\\d{1,10})?$"
+        },
+        "positionsFingerprint": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "ordersFingerprint": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        }
+      },
+      "required": [
+        "accountId",
+        "mode",
+        "source",
+        "brokerServer",
+        "currency",
+        "brokerAt",
+        "equity",
+        "balance",
+        "availableMargin",
+        "marginUsed",
+        "positionsFingerprint",
+        "ordersFingerprint"
+      ],
+      "additionalProperties": false
+    },
     "Quote": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -16,12 +96,12 @@
         "brokerAt": {
           "type": "string",
           "format": "date-time",
-          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:Z))$"
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
         },
         "receivedAt": {
           "type": "string",
           "format": "date-time",
-          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:Z))$"
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
         },
         "sequence": {
           "type": "integer",
@@ -30,7 +110,10 @@
         },
         "source": {
           "type": "string",
-          "const": "SIMULATED"
+          "enum": [
+            "SIMULATED",
+            "DEMO_BROKER"
+          ]
         }
       },
       "required": [
@@ -49,11 +132,17 @@
       "properties": {
         "source": {
           "type": "string",
-          "const": "SIMULATED"
+          "enum": [
+            "SIMULATED",
+            "DEMO_BROKER"
+          ]
         },
         "brokerSymbol": {
           "type": "string",
-          "const": "XAUUSD"
+          "enum": [
+            "XAUUSD",
+            "XAUUSD.demo"
+          ]
         },
         "timeframe": {
           "type": "string",
@@ -144,7 +233,10 @@
         },
         "brokerSymbol": {
           "type": "string",
-          "const": "XAUUSD"
+          "enum": [
+            "XAUUSD",
+            "XAUUSD.demo"
+          ]
         },
         "digits": {
           "type": "integer",
@@ -274,7 +366,10 @@
         },
         "source": {
           "type": "string",
-          "const": "SIMULATED"
+          "enum": [
+            "SIMULATED",
+            "DEMO_BROKER"
+          ]
         },
         "bars": {
           "type": "object",

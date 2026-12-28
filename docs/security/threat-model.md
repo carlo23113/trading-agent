@@ -9,3 +9,7 @@ Before protected routes, implement verified sessions, account-scoped RBAC, MFA, 
 ## Dependency review
 
 The initial production audit returned 24 high, 18 moderate and 3 low advisories in the Nuxt 3 tree. Affected dependencies include Nitro, Vite builder, schema, tar, minimatch, css-what, parse5 and domutils. Fixes listed require major changes or are unavailable. Do not force incompatible transitive overrides. Review Nuxt 3 support and retest a patched stack before deployment. Run pnpm audit --prod for detailed findings. CI currently blocks critical advisories.
+
+## Phase 1 additions
+
+The dashboard may present synthetic bars to any local viewer. Nest restricts market reads to the temporary fixture reader and the hard-coded PAPER scope. The server launcher generates a fresh credential per run. Never pass that credential to a client or reuse it for Windows. The optional bridge requires loopback, mTLS, separate bearer authentication, exact account and server checks and demo trade mode before and after each serialized read. Compromised local administrators, a terminal switch during a read and untrusted broker clocks remain risks. No bridge data enters the PAPER ledger.

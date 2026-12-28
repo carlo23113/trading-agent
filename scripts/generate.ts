@@ -1,6 +1,6 @@
 import { writeFileSync } from "node:fs";
 import { z } from "zod";
-import { contracts } from "../packages/contracts";
+import { contracts, MarketView, Bar } from "../packages/contracts";
 const save = (name: string, value: unknown) =>
   writeFileSync(
     `packages/contracts/${name}.json`,
@@ -25,7 +25,36 @@ const health = z.strictObject({
 save("openapi", {
   openapi: "3.1.0",
   info: { title: "Foundation", version: "1.0.0" },
+  components: {
+    securitySchemes: { reader: { type: "http", scheme: "bearer" } },
+  },
   paths: {
+    "/api/v1/market/snapshot/latest": {
+      get: {
+        security: [{ reader: [] }],
+        parameters: [
+          {
+            name: "accountId",
+            in: "query",
+            required: true,
+            schema: { type: "string", enum: ["paper-1"] },
+          },
+        ],
+        responses: { 200: response(z.toJSONSchema(MarketView)) },
+      },
+    },
+    "/api/v1/market/bars": {
+      get: {
+        security: [{ reader: [] }],
+        parameters: ["symbol", "tf", "from", "to"].map((name) => ({
+          name,
+          in: "query",
+          required: true,
+          schema: { type: "string" },
+        })),
+        responses: { 200: response(z.toJSONSchema(z.array(Bar))) },
+      },
+    },
     "/api/v1/health": {
       get: { responses: { 200: response(z.toJSONSchema(health)) } },
     },
