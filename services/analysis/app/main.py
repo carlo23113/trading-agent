@@ -8,6 +8,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 from .demo import DemoSnapshot, research
+from .demo_summary import DemoSummary
 from .llm.decision import decide
 from .llm.provider import configured
 from .llm.tools import Context
@@ -26,6 +27,7 @@ for key, choices in {
         raise RuntimeError(f"Unsupported {key}")
 
 provider = configured()
+demo_summary = DemoSummary(provider)
 timeout_ms = int(os.getenv("LLM_TIMEOUT_MS", "10000"))
 max_calls = int(os.getenv("LLM_MAX_TOOL_CALLS", "5"))
 if not 1 <= timeout_ms <= 10000 or not 1 <= max_calls <= 5:
@@ -83,7 +85,12 @@ async def evaluate(request: Request) -> JSONResponse:
     try:
         if request.url.path == "/internal/v1/demo-research":
             report = research(DemoSnapshot.model_validate_json(data))
-            return JSONResponse(report.model_dump(mode="json"))
+            return JSONResponse(
+                {
+                    **report.model_dump(mode="json"),
+                    "summary": (await demo_summary.run(report)).model_dump(mode="json"),
+                }
+            )
         if request.url.path == "/internal/v1/decide":
             ctx = Context.model_validate_json(data)
             if ctx.runId != digest(ctx.model_dump(mode="json", exclude={"runId"})):

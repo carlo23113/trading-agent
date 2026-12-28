@@ -90,6 +90,32 @@ export function parseFeed(input: unknown, now: number): Feed {
 const bias = z.enum(["UP", "DOWN", "MIXED", "UNKNOWN"]);
 export const DemoResearch = z.strictObject({
   analysis: Analysis,
+  summary: z
+    .strictObject({
+      model: z.literal("gpt-5.4-mini-2026-03-17"),
+      version: z.literal("focus-v1"),
+      status: z.enum([
+        "DISABLED",
+        "LIMIT",
+        "INSUFFICIENT",
+        "FAILED",
+        "COMPLETED",
+      ]),
+      inputTokens: z.int().min(0).max(4096),
+      outputTokens: z.int().min(0).max(256),
+      highlight: z
+        .strictObject({
+          snapshotId: z.string().regex(/^[a-f0-9]{64}$/),
+          focus: z.enum([
+            "TREND_ALIGNMENT",
+            "TREND_CONFLICT",
+            "WIDER_RANGE",
+            "NARROWER_RANGE",
+          ]),
+        })
+        .nullable(),
+    })
+    .optional(),
   regime: z.strictObject({
     modelId: z.literal("m5-range-kmeans-v1"),
     state: z.enum(["LOWER", "HIGHER", "UNAVAILABLE"]),

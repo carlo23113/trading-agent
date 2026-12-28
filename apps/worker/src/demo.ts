@@ -1,3 +1,4 @@
+import { refreshBea } from "../../../packages/storage/bea";
 import { localFeed } from "../../../packages/storage/mac-feed";
 import { demoKey, demoResearch } from "../../../packages/storage/demo";
 
@@ -5,12 +6,26 @@ export function watchDemo() {
   const token = process.env.ANALYSIS_READ_TOKEN;
   if (!token || !/^[a-f0-9]{64}$/.test(token)) return;
   const port = process.env.FIXTURE_E2E === "1" ? 8300 : 8000;
+  let nextCalendar = 0;
   let last = "",
     failed = false;
   async function poll() {
     try {
       const feed = await localFeed();
-      if (!feed || demoKey(feed) === last) return;
+      if (!feed) return;
+      if (Date.now() >= nextCalendar) {
+        nextCalendar = Date.now() + 600000;
+        void refreshBea().catch(() => {
+          console.warn(
+            JSON.stringify({
+              service: "worker",
+              code: "BEA_UNAVAILABLE",
+              entriesEnabled: false,
+            }),
+          );
+        });
+      }
+      if (demoKey(feed) === last) return;
       const report = await demoResearch(feed, async (input) => {
         const response = await fetch(
           `http://127.0.0.1:${port}/internal/v1/demo-research`,

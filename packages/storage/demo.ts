@@ -62,6 +62,23 @@ export function validateDemo(
 ) {
   const result = DemoResearch.parse(raw);
   const { series, spec, snapshotId: id, asOf } = input;
+  const summary = result.summary;
+  if (summary) {
+    const { h1, h4 } = result.review;
+    const allowed: string[] = [];
+    if (["UP", "DOWN"].includes(h1) && ["UP", "DOWN"].includes(h4))
+      allowed.push(h1 === h4 ? "TREND_ALIGNMENT" : "TREND_CONFLICT");
+    if (result.regime.state !== "UNAVAILABLE")
+      allowed.push(
+        result.regime.state === "HIGHER" ? "WIDER_RANGE" : "NARROWER_RANGE",
+      );
+    const h = summary.highlight;
+    if (
+      (summary.status === "COMPLETED") !== !!h ||
+      (h && (h.snapshotId !== id || !allowed.includes(h.focus)))
+    )
+      throw Error("Unsupported highlight");
+  }
   const calendar = result.schedule;
   if (
     calendar &&

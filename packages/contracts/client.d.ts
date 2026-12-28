@@ -55,6 +55,30 @@ export interface paths {
                                     }[];
                                 };
                             } | null;
+                            bea?: {
+                                /** @constant */
+                                provider: "BEA";
+                                /** @constant */
+                                coverage: "PARTIAL";
+                                /** @constant */
+                                sourceUrl: "https://www.bea.gov/news/schedule/ics/online-calendar-subscription.ics";
+                                /** Format: date-time */
+                                observedAt: string;
+                                payloadHash: string;
+                                events: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    revision: number;
+                                    /** @enum {string} */
+                                    event: "GDP" | "PERSONAL_INCOME";
+                                    /** Format: date-time */
+                                    scheduledAt: string;
+                                    /** Format: date-time */
+                                    start: string;
+                                    /** Format: date-time */
+                                    end: string;
+                                }[];
+                            } | null;
                             research?: {
                                 analysis: {
                                     snapshotId: string;
@@ -129,6 +153,21 @@ export interface paths {
                                     }[];
                                     /** @constant */
                                     entryEligible: false;
+                                };
+                                summary?: {
+                                    /** @constant */
+                                    model: "gpt-5.4-mini-2026-03-17";
+                                    /** @constant */
+                                    version: "focus-v1";
+                                    /** @enum {string} */
+                                    status: "DISABLED" | "LIMIT" | "INSUFFICIENT" | "FAILED" | "COMPLETED";
+                                    inputTokens: number;
+                                    outputTokens: number;
+                                    highlight: {
+                                        snapshotId: string;
+                                        /** @enum {string} */
+                                        focus: "TREND_ALIGNMENT" | "TREND_CONFLICT" | "WIDER_RANGE" | "NARROWER_RANGE";
+                                    } | null;
                                 };
                                 regime: {
                                     /** @constant */

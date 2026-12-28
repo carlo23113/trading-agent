@@ -1,3 +1,4 @@
+import { latestBea } from "../../../packages/storage/bea";
 import { Controller, Get, Header } from "@nestjs/common";
 import { FixtureReader } from "./auth";
 import { localFeed } from "../../../packages/storage/mac-feed";
@@ -11,9 +12,12 @@ export class MacFeedController {
   async latest() {
     const feed = await localFeed();
     if (!feed) return { feed: null };
-    const research = await demoResearch(feed).catch(() => null);
+    const [research, bea] = await Promise.all([
+      demoResearch(feed).catch(() => null),
+      latestBea(feed.timeMs).catch(() => null),
+    ]);
     return Date.now() - feed.timeMs < 3000
-      ? { feed, research }
+      ? { feed, research, bea }
       : { feed: null };
   }
 }

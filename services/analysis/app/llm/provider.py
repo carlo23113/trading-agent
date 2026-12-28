@@ -58,7 +58,7 @@ class Responses:
         self._transport = transport
 
     async def next_call(self, ctx: Context, facts: dict[str, object]) -> Reply:
-        body = {
+        body: dict[str, object] = {
             "model": self.model,
             "instructions": PROMPT,
             "input": json.dumps(
@@ -75,6 +75,9 @@ class Responses:
             "max_output_tokens": 512,
             "reasoning": {"effort": "none"},
         }
+        return await self.request(body)
+
+    async def request(self, body: dict[str, object]) -> Reply:
         if len(json.dumps(body).encode()) > 16384:
             raise ValueError("Input budget")
         async with httpx.AsyncClient(

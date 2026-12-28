@@ -106,3 +106,65 @@ def test_schedule_cutoff_and_dst():
         release("CPI", "2026-06", "2026-07-01 08:30").scheduledAt
         == "2026-07-01T12:30:00Z"
     )
+
+
+@pytest.mark.parametrize(
+    "choice", ["TREND_ALIGNMENT", "TREND_CONFLICT", "refusal", "wrong_id"]
+)
+def test_bounded_highlight(monkeypatch, choice):
+    import asyncio
+    import httpx
+    import json
+    from app.demo_summary import DemoSummary
+    from app.demo import Research
+    from app.llm.provider import Responses
+
+    body = sample()
+    for i, b in enumerate(body["series"]["M5"]):
+        if i % 2:
+            b["high"] = str(int(b["high"]) + 3)
+    report = Research.model_validate_json(
+        json.dumps(
+            {k: v for k, v in post(monkeypatch, body).json().items() if k != "summary"}
+        )
+    )
+    calls = []
+
+    def respond(request):
+        payload = json.loads(request.content)
+        calls.append(payload)
+        assert payload["store"] is False and len(payload["tools"]) == 1
+        assert "brokerSymbol" not in payload["input"]
+        return httpx.Response(
+            200,
+            json=dict(
+                status="completed",
+                usage=dict(input_tokens=100, output_tokens=32),
+                output=[
+                    dict(
+                        type="refusal" if choice == "refusal" else "function_call",
+                        name="highlight_fact",
+                        arguments=json.dumps(
+                            dict(
+                                snapshotId="0" * 64
+                                if choice == "wrong_id"
+                                else report.analysis.snapshotId,
+                                focus="TREND_ALIGNMENT"
+                                if choice == "wrong_id"
+                                else choice,
+                            )
+                        ),
+                    )
+                ],
+            ),
+        )
+
+    provider = Responses("test", httpx.MockTransport(respond))
+    monkeypatch.setenv("DEMO_OPENAI_REVIEW", "off")
+    assert asyncio.run(DemoSummary(provider).run(report)).status == "DISABLED"
+    monkeypatch.setenv("DEMO_OPENAI_REVIEW", "once")
+    runner = DemoSummary(provider)
+    result = asyncio.run(runner.run(report))
+    assert result.status == ("COMPLETED" if choice == "TREND_ALIGNMENT" else "FAILED")
+    assert asyncio.run(runner.run(report)).status == "LIMIT"
+    assert len(calls) == 1

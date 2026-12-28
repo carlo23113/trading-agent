@@ -120,6 +120,13 @@ const { data } = await useAsyncData("probes", async () => {
 
 type Payload =
   paths["/api/v1/market/demo-chart"]["get"]["responses"][200]["content"]["application/json"];
+const bea = shallowRef<Payload["bea"]>(null);
+const focusText = {
+  TREND_ALIGNMENT: "H1 and H4 trends agree.",
+  TREND_CONFLICT: "H1 and H4 trends disagree.",
+  WIDER_RANGE: "The M5 range falls in the wider cluster.",
+  NARROWER_RANGE: "The M5 range falls in the narrower cluster.",
+};
 const research = shallowRef<Payload["research"]>(null);
 const scheduleZone = ref("Asia/Manila");
 function releaseTime(value: string) {
@@ -157,6 +164,7 @@ async function poll() {
     next.timeMs >= (demo.value?.timeMs ?? 0)
   ) {
     demo.value = next;
+    bea.value = response?.bea ?? null;
     research.value = response?.research ?? null;
     const setup = research.value?.analysis.candidates[0];
     if (setup) {
@@ -244,6 +252,39 @@ onBeforeUnmount(() => {
         Demo data only · Execution disabled · Historical times use the current
         broker UTC offset.
       </p>
+      <section v-if="fresh" aria-label="BEA calendar">
+        <h2>BEA · USD releases</h2>
+        <template v-if="bea">
+          <p>
+            <a :href="bea.sourceUrl">Official subscription</a> · Checked
+            {{ releaseTime(bea.observedAt) }}
+            {{ scheduleZone === "UTC" ? "UTC" : "PHT" }} · Partial coverage
+          </p>
+          <p v-for="event in bea.events" :key="event.id">
+            <strong
+              >{{
+                event.event === "GDP" ? "GDP" : "Personal income and outlays"
+              }}
+              · {{ releaseTime(event.scheduledAt) }}</strong
+            >
+            <br />Blackout {{ releaseTime(event.start) }} –
+            {{ releaseTime(event.end) }}
+            <strong
+              v-if="
+                demo.timeMs >= Date.parse(event.start) &&
+                demo.timeMs < Date.parse(event.end)
+              "
+            >
+              · Active</strong
+            >
+            <span v-else-if="demo.timeMs >= Date.parse(event.end)">
+              · Past window</span
+            >
+          </p>
+          <p>Schedule only · No forecasts or actuals · Entries blocked</p>
+        </template>
+        <p v-else>BEA schedule unavailable or stale · Entries blocked</p>
+      </section>
       <template v-if="fresh && research">
         <section v-if="research.schedule" aria-label="BLS schedule">
           <h2>USD releases · Partial schedule</h2>
@@ -304,6 +345,12 @@ onBeforeUnmount(() => {
             Waiting for enough consecutive candles with distinct ranges.
           </p>
         </section>
+        <p v-if="research.summary">
+          OpenAI highlight · {{ research.summary.status }}
+          <span v-if="research.summary.highlight">{{
+            focusText[research.summary.highlight.focus]
+          }}</span>
+        </p>
         <h2>Mock AI review · {{ research.review.action }}</h2>
         <p>
           H1 trend {{ research.review.h1 }} · H4 trend

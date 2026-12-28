@@ -70,7 +70,24 @@ test("moves from historical replay to read-only demo data and labels feed loss",
     );
     return route.fulfill({
       json: online
-        ? { feed: { ...feed, timeMs: Date.now() }, research }
+        ? {
+            feed: { ...feed, timeMs: Date.now() },
+            research,
+            bea: {
+              sourceUrl:
+                "https://www.bea.gov/news/schedule/ics/online-calendar-subscription.ics",
+              observedAt: new Date(now).toISOString(),
+              events: [
+                {
+                  id: "synthetic",
+                  event: "GDP",
+                  scheduledAt: new Date(now).toISOString(),
+                  start: new Date(now - 1800000).toISOString(),
+                  end: new Date(now + 1800000).toISOString(),
+                },
+              ],
+            },
+          }
         : { feed: null },
     });
   });
@@ -89,6 +106,9 @@ test("moves from historical replay to read-only demo data and labels feed loss",
     page.getByRole("article", { name: "Decision journal" }),
   ).toHaveCount(0);
   await expect(page.getByText("Mock AI review · WAIT")).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: "BEA calendar" }),
+  ).toContainText("Active");
   await expect(
     page.getByRole("region", { name: "Local market model" }),
   ).toBeVisible();

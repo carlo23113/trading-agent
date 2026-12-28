@@ -394,3 +394,11 @@ model DemoResearch {
 
   @@map("demo_research")
 }
+
+model DemoBea {
+  observedAt DateTime @id @map("observed_at") @db.Timestamptz(3)
+  payload    Json
+  checksum   String
+
+  @@map("demo_bea")
+}
