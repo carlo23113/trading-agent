@@ -15,6 +15,7 @@ const { data } = await useAsyncData("probes", async () => {
       calendar: null,
       journal: null,
       risk: null,
+      backtest: null,
       issue: "Service unavailable",
     };
   const api = createClient<paths>({ baseUrl: origin, redirect: "error" });
@@ -80,6 +81,15 @@ const { data } = await useAsyncData("probes", async () => {
         })
         .catch(() => null)
     : null;
+  const history = replay
+    ? await api
+        .GET("/api/v1/backtests/{id}", {
+          params: { path: { id: "latest" } },
+          headers: { Authorization: "Bearer " + process.env.MARKET_READ_TOKEN },
+          signal: AbortSignal.timeout(4000),
+        })
+        .catch(() => null)
+    : null;
   const report = calendar?.data;
   const issue = !online
     ? "API unavailable. Check the local services."
@@ -88,6 +98,7 @@ const { data } = await useAsyncData("probes", async () => {
       ? "Restart the full development stack with npm run dev to load the current API and reader token."
       : "Check migrations and run pnpm db:seed:fixtures.";
   return {
+    backtest: history?.data ?? null,
     risk: risk?.data ?? null,
     journal: journal?.data ?? null,
     calendar:
@@ -199,6 +210,56 @@ const { data } = await useAsyncData("probes", async () => {
       </template>
       <p v-else role="status">
         Risk ledger unavailable. Entries remain disabled.
+      </p>
+    </article>
+    <article v-if="data?.replay" aria-label="Historical replay">
+      <small>BACKTEST · SYNTHETIC DATA · USD</small>
+      <h2>Historical replay</h2>
+      <template v-if="data.backtest">
+        <p>
+          {{ data.backtest.manifest.from.slice(0, 10) }} to
+          {{ data.backtest.manifest.to.slice(0, 10) }} ·
+          {{ data.backtest.checksum.slice(0, 12) }}
+        </p>
+        <BacktestCurve :trials="data.backtest.results" />
+        <div style="overflow-x: auto">
+          <table
+            style="
+              width: 100%;
+              text-align: right;
+              font-variant-numeric: tabular-nums;
+            "
+          >
+            <thead>
+              <tr>
+                <th style="text-align: left">Trial</th>
+                <th>Trades</th>
+                <th>Net USD</th>
+                <th>Max drawdown</th>
+                <th>Holdout net</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="item in data.backtest.results" :key="item.trial">
+                <th scope="row" style="text-align: left">
+                  {{ item.trial.replaceAll("_", " ") }}
+                </th>
+                <td>{{ item.metrics.count }}</td>
+                <td>{{ item.metrics.net }}</td>
+                <td>{{ item.metrics.maxDrawdown }}</td>
+                <td>{{ item.holdout.net }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          Baseline and mock use the original risk policy. Lower-cost and stress
+          trials use hypothetical costs. These synthetic results cannot
+          establish profitability.
+        </p>
+      </template>
+      <p v-else>
+        No verified report available. Run pnpm backtest:save and refresh.
       </p>
     </article>
     <DecisionJournal

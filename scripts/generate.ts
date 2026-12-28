@@ -1,3 +1,4 @@
+import { Summary, Trades } from "../packages/contracts/backtests";
 import { RiskStatus } from "../packages/contracts/risk";
 import { DecisionPage } from "../packages/contracts/decisions";
 import { CalendarReport } from "../packages/contracts/calendar";
@@ -27,11 +28,33 @@ const health = z.strictObject({
 });
 save("openapi", {
   openapi: "3.1.0",
-  info: { title: "PAPER research", version: "1.3.0" },
+  info: { title: "PAPER research", version: "1.6.0" },
   components: {
     securitySchemes: { reader: { type: "http", scheme: "bearer" } },
   },
   paths: {
+    ...Object.fromEntries(
+      [
+        ["", Summary],
+        ["/trades", Trades],
+      ].map(([suffix, schema]) => [
+        `/api/v1/backtests/{id}${suffix}`,
+        {
+          get: {
+            security: [{ reader: [] }],
+            parameters: [
+              {
+                name: "id",
+                in: "path",
+                required: true,
+                schema: { type: "string", pattern: "^(latest|[0-9a-f]{64})$" },
+              },
+            ],
+            responses: { 200: response(z.toJSONSchema(schema as z.ZodType)) },
+          },
+        },
+      ]),
+    ),
     "/api/v1/accounts/{id}/risk": {
       get: {
         security: [{ reader: [] }],

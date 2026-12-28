@@ -92,7 +92,7 @@ test("paused read-only stack", async ({ page, request }) => {
   await expect(page.getByTestId("release-markers")).toHaveText(
     "Synthetic releases on chart · CPI",
   );
-  await page.getByRole("combobox").selectOption("UTC");
+  await page.getByRole("combobox", { name: "Time zone" }).selectOption("UTC");
   for (const tf of ["M15", "H1", "H4", "M5"]) {
     await page.getByRole("button", { name: tf, exact: true }).click();
     if (tf === "H4")

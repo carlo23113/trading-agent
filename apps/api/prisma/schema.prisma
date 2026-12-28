@@ -4,11 +4,12 @@ datasource db {
 }
 
 model Dataset {
-  id        String   @id @default(uuid()) @db.Uuid
-  manifest  Json     @db.JsonB
-  checksum  String   @unique
+  runs      BacktestRun[]
+  id        String        @id @default(uuid()) @db.Uuid
+  manifest  Json          @db.JsonB
+  checksum  String        @unique
   source    String
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdAt DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
 
   @@map("datasets")
 }
@@ -344,4 +345,41 @@ model RiskEvent {
 
   @@unique([account, version])
   @@map("risk_events")
+}
+
+model BacktestRun {
+  id         String          @id @db.Uuid
+  digest     String          @unique
+  datasetId  String          @db.Uuid
+  dataset    Dataset         @relation(fields: [datasetId], references: [id])
+  mode       String
+  state      String
+  configHash String
+  gitSha     String
+  seed       Int
+  start      DateTime        @db.Timestamptz(6)
+  end        DateTime        @db.Timestamptz(6)
+  report     Json
+  createdAt  DateTime        @default(now()) @db.Timestamptz(6)
+  trades     BacktestTrade[]
+
+  @@index([createdAt])
+  @@map("backtest_runs")
+}
+
+model BacktestTrade {
+  id          String      @id @db.Uuid
+  runId       String      @db.Uuid
+  run         BacktestRun @relation(fields: [runId], references: [id])
+  trial       String
+  ticket      String
+  snapshot    String
+  entryAt     DateTime    @db.Timestamptz(6)
+  exitAt      DateTime    @db.Timestamptz(6)
+  net         Decimal     @db.Decimal(24, 10)
+  initialRisk Decimal     @db.Decimal(24, 10)
+  payload     Json
+
+  @@unique([runId, trial, ticket])
+  @@map("backtest_trades")
 }

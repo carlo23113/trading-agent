@@ -1,0 +1,9 @@
+# 0007 Offline event studies and frozen model comparison
+
+Phase 6 runs a bounded research job from the local CLI. No broker archive or licensed point-in-time macro history is supplied. The fixture generator defines prices and exits, so returns measure software behavior only. Twelve disjoint warmups end at scheduled decision times. Each observation starts flat with identical capital. A comparison across these windows cannot establish how an account with persistent locks, continuous positions or overnight exposure would perform.
+
+The replay driver filters bars by availability and event versions by ingestion time, calls the existing calendar and market domains, then calls the existing Python strategy. A second pass binds candidate fingerprints to the feature-complete snapshot and rejects evidence drift. Only a frozen, validated mock can supply model decisions. Batches contain independent observations. The provider has no history or outcome tool. Normalizing mock tool latency to zero removes host timing noise. Every eligible order uses the shared Phase 5 policy, approval, next-tick dispatch and position watcher.
+
+Costs and stress assumptions are recorded per trial. We retain the original policy even when it rejects every setup. The lower-cost cases are diagnostic scenarios. No optimizer selects them for deployment. We reject incomplete or unordered execution windows. OHLC supplies features only.
+
+The local archive is keyed by the report digest. PostgreSQL holds completed runs and trades separately from paper records, with a unique run digest, run-specific trade keys and append-only triggers. Publishing uses a single transaction. No API accepts writes, arbitrary paths or user-uploaded datasets. Job submission stays local while only fixture-reader authentication exists. An operator-authorized job queue, licensed market ingestion and full continuous portfolio replay remain separate work.

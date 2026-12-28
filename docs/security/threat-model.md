@@ -31,3 +31,7 @@ A compromised model can fabricate IDs, request forbidden operations or consume b
 ## Simulated execution boundary
 
 The browser can read a scoped ledger. Only a local process with database access can request pause or halt. The model has no risk, outbox or control tools. The seeded account has no start operation. Test-only leases require a disposable schema and expire against simulated time. The database owner can bypass application safeguards. Keep credentials isolated and require separate least-privilege roles, operator authentication, independent audit export and broker-side verification before extending this boundary. See [risk procedures](../runbooks/risk.md).
+
+## Offline replay
+
+Treat the local Git checkout, fixture generator and locked Python environment as trusted inputs. The mock batch receives an isolated environment and no provider credentials. Replay accepts no web uploads or job submissions. Report readers require the fixture token. Run digests and immutable database triggers help detect accidental drift. A privileged database or filesystem owner can still replace evidence. Never load a private broker export or identify a real account in these fixture reports.

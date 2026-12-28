@@ -39,6 +39,8 @@
     "db:seed:fixtures": "tsx apps/api/prisma/seed.ts",
     "research:replay": "node --import tsx scripts/replay.ts",
     "calendar:replay": "node --import tsx scripts/calendar.ts",
+    "backtest": "node --import tsx scripts/backtest.ts",
+    "backtest:save": "node --import tsx scripts/backtest.ts --save",
     "risk:replay": "node --import tsx scripts/risk.ts",
     "risk:stop": "node --import tsx scripts/stop.ts",
     "decision:replay": "sh scripts/python-service.sh analysis python -m app.llm.replay",

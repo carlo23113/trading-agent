@@ -8,3 +8,4 @@ packages/contracts/client.d.ts
 **/.nuxt/
 **/.venv/
 dist/
+reports/backtests/

@@ -4,6 +4,152 @@
  */
 
 export interface paths {
+    "/api/v1/backtests/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Process status */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            id: string;
+                            /** @constant */
+                            mode: "BACKTEST";
+                            /** @constant */
+                            source: "SIMULATED";
+                            checksum: string;
+                            configHash: string;
+                            manifest: {
+                                /** Format: date-time */
+                                from: string;
+                                /** Format: date-time */
+                                to: string;
+                            };
+                            results: {
+                                trial: string;
+                                metrics: {
+                                    count: number;
+                                    net: string;
+                                    maxDrawdown: string;
+                                    observations: number;
+                                    equity: {
+                                        /** Format: date-time */
+                                        at: string;
+                                        equity: string;
+                                        drawdown: string;
+                                    }[];
+                                    splits: {
+                                        reason: {
+                                            [key: string]: {
+                                                observations: number;
+                                            };
+                                        };
+                                    };
+                                };
+                                holdout: {
+                                    count: number;
+                                    net: string;
+                                    maxDrawdown: string;
+                                    observations: number;
+                                    equity: {
+                                        /** Format: date-time */
+                                        at: string;
+                                        equity: string;
+                                        drawdown: string;
+                                    }[];
+                                    splits: {
+                                        reason: {
+                                            [key: string]: {
+                                                observations: number;
+                                            };
+                                        };
+                                    };
+                                };
+                            }[];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/backtests/{id}/trades": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Process status */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            trial: string;
+                            snapshot: string;
+                            ticket: string;
+                            /** @enum {string} */
+                            side: "BUY" | "SELL";
+                            lots: string;
+                            /** Format: date-time */
+                            entryAt: string;
+                            /** Format: date-time */
+                            exitAt: string;
+                            entry: string;
+                            exit: string;
+                            net: string;
+                            initialRisk: string;
+                            /** @enum {string} */
+                            exitReason: "SL" | "TP";
+                        }[];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/accounts/{id}/risk": {
         parameters: {
             query?: never;
