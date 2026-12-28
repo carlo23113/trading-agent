@@ -13,15 +13,15 @@ If installing on a different Mac, use MetaEditor to compile services/mac-feed/Go
 
 ## Verify the connection
 
-Check MT5's Experts log for GoldDemoFeed messages. Quotes require a connected demo account, fresh ticks, synchronized M5/M15/H1/H4 candles and an accurate Mac clock. Version 1.01 pauses during a disconnect and resumes only after verifying the original demo login, server and symbol. A detected account change stops the timer. Verify the dedicated demo account before reattaching. To reload an older stopped copy, remove GoldDemoFeed from the chart, refresh Indicators in Navigator and attach it once. During closed sessions the page may initially show the historical fixture. Once demo data is on screen it stays visibly stale after three seconds without fresh ticks. It never silently turns into a simulated quote.
+Check MT5's Experts log for GoldDemoFeed messages. Quotes require a connected demo account, fresh ticks, synchronized M5/M15/H1/H4 candles and an accurate Mac clock. Version 1.01 and later pause during a disconnect and resumes only after verifying the original demo login, server and symbol. A detected account change stops the timer. Verify the dedicated demo account before reattaching. To reload an older stopped copy, remove GoldDemoFeed from the chart, refresh Indicators in Navigator and attach it once. During closed sessions the page may initially show the historical fixture. Once demo data is on screen it stays visibly stale after three seconds without fresh ticks. It never silently turns into a simulated quote.
 
-The standard terminal data folder is under ~/Library/Application Support/net.metaquotes.wine.metatrader5/drive_c/Program Files/MetaTrader 5. The indicator replaces MQL5/Files/GoldDemoFeed-v1.json on each observed quote change, at most once per second. The API reads this fixed file only. Custom installations may use a different data directory. Do not use symlinks. The authenticated route is GET /api/v1/market/demo-chart. A 404 from the local API usually means the old process is still running. The dashboard uses a same-origin Nuxt relay and keeps the reader token on the server.
+The standard terminal data folder is under ~/Library/Application Support/net.metaquotes.wine.metatrader5/drive_c/Program Files/MetaTrader 5. The indicator replaces MQL5/Files/GoldDemoFeed-v1.json on each observed quote change, at most once per second. The live quote reader uses this fixed file. Extended chart history uses separate files described below. Custom installations may use a different data directory. Do not use symlinks. The authenticated route is GET /api/v1/market/demo-chart. A 404 from the local API usually means the old process is still running. The dashboard uses a same-origin Nuxt relay and keeps the reader token on the server.
 
 The last candle is forming. The display uses the current broker UTC offset for all candles, rounded to 15 minutes. Older timestamps across daylight-saving changes can be off. Treat the local file as untrusted. It supports read-only technical analysis. It cannot drive risk, execution or backtests. Paper activity stays separate. Remove the indicator from the chart to stop exporting. The last price-only file remains on disk and expires automatically.
 
 ## Closed-candle research
 
-Apply `pnpm db:migrate:dev` and restart `npm run dev` after upgrading. The existing indicator needs no changes. The worker sends up to 48 closed candles per timeframe to local Python. Look below the chart for the mock trend review and trend pullback evidence. The review always waits because the demo feed lacks a verified economic calendar. Display precision approximates tick size. Session gaps are counted and never filled.
+Apply `pnpm db:migrate:dev` and restart `npm run dev` after upgrading. Extended chart history needs version 1.02. The worker sends up to 48 closed candles per timeframe to local Python. Look below the chart for the mock trend review and trend pullback evidence. The review always waits because the demo feed lacks a verified economic calendar. Display precision approximates tick size. Session gaps are counted and never filled.
 
 The strategy evaluates at observation time. An M5 trigger expires 60 seconds after close. Research updates on corrections, new bars and trigger expiry. A stale quote hides the review. If the panel stays pending, check the worker, migration and analysis service and confirm all four timeframes have a recently closed bar. Removing the indicator stops updates. Previously recorded closed bars and results remain in the local database.
 
@@ -47,9 +47,21 @@ On the next uncached report with two supported facts, the analysis process may m
 
 ## One-time terminal review
 
-With a fresh demo feed, run `npm run demo:review` from a second local terminal. The command requires interactive confirmation for one potentially billable request. Enter the key only at the hidden prompt or supply it from a secret manager using OPENAI_API_KEY. Never paste a key into chat, source files or .env. A fresh snapshot is read after confirmation. The terminal displays the outcome. No dashboard restart or configuration changes are needed. Each invocation requires new confirmation. A timeout can still incur charges. This command never retries.
+With a fresh demo feed, run `npm run demo:review` from a second local terminal. The command requires interactive confirmation for one potentially billable request. Enter the key only at the hidden prompt or supply it from a secret manager using OPENAI_API_KEY. Keep the key out of chat, source files and the root .env. A fresh snapshot is read after confirmation. The terminal displays the outcome. No dashboard restart or configuration changes are needed. Each invocation requires new confirmation. A timeout can still incur charges. This command never retries.
 
-## Automatic reviews
+## Dashboard reviews and private key
+
+Run `npm run demo:key` in a local terminal at the project root. Paste the OpenAI API key at the hidden prompt. The command creates `services/analysis/.env` with mode 0600 and a single OPENAI_API_KEY entry. The file is plaintext and ignored by Git. Keep it out of shared backups. Re-run the command to rotate the key. The default paper provider stays MOCK. Both manual review commands can use the saved key.
+
+Stop any separate `npm run demo:auto` process with Ctrl+C. Restart `npm run dev` and open the local dashboard. With fresh demo quotes, turn on Auto AI review and confirm the cost limit. Use the same switch to stop future requests. An in-flight request may still finish. Closing the browser leaves the server running. Restarting the API resets the switch to off. The dashboard only controls its own monitor. Failed requests stop the monitor. Allow time for the next eligible M5 close.
+
+## Extended chart history
+
+Reload GoldDemoFeed v1.02 once through the chart's Indicators List and Navigator. Keep Algo Trading off. Choose any standard MT5 timeframe. The first request loads up to 2,048 bars. Load older adds one page. Load all continues to the oldest available candle for the selected timeframe. Fit loaded resets the zoom. MT5 history settings and broker availability determine the limit. Extra intervals refresh by polling. The four original intervals retain their quote stream and the strategy still uses up to 48 closed bars.
+
+Only one history request is served at a time. In MQL5/Files, GoldDemoHistory-v1.txt carries a short-lived request ID, timeframe index, paging boundary and timestamp. GoldDemoHistory-v1.json returns prices. The indicator reads no browser-supplied paths. It checks demo identity and symbol before publishing. A missing or stale reply never replaces the quote or strategy feed. If timeframes fail to load, check the indicator version and allow MT5 to synchronize history.
+
+## Optional terminal monitor
 
 Apply `pnpm db:migrate:dev` once. Start or restart `npm run dev` with the default mock provider. Confirm fresh demo quotes. From a second local terminal in the project root run `npm run demo:auto`. Read the recurring charge prompt and type YES to opt in. Enter the API key only at the hidden prompt. Leave this terminal open. Ctrl+C stops the monitor independently of the dashboard. No key is saved by the command. The monitor does not restart itself.
 

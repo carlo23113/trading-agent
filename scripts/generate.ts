@@ -1,5 +1,8 @@
 import { Bea } from "../packages/contracts/bea";
 import {
+  Control,
+  HistoryPage,
+  timeframes,
   AutoJournal,
   DemoChart,
   DemoResearch,
@@ -36,9 +39,52 @@ save("openapi", {
   openapi: "3.1.0",
   info: { title: "PAPER research", version: "1.6.0" },
   components: {
-    securitySchemes: { reader: { type: "http", scheme: "bearer" } },
+    securitySchemes: {
+      reviewOwner: { type: "http", scheme: "bearer" },
+      reader: { type: "http", scheme: "bearer" },
+    },
   },
   paths: {
+    "/api/v1/market/auto-review/{action}": {
+      post: {
+        security: [{ reviewOwner: [] }],
+        parameters: [
+          {
+            in: "path",
+            name: "action",
+            required: true,
+            schema: { type: "string", enum: ["on", "off"] },
+          },
+          {
+            in: "header",
+            name: "Idempotency-Key",
+            required: true,
+            schema: { type: "string", format: "uuid" },
+          },
+        ],
+        responses: { 200: response(z.toJSONSchema(Control)) },
+      },
+    },
+    "/api/v1/market/demo-history": {
+      get: {
+        security: [{ reader: [] }],
+        parameters: [
+          {
+            in: "query",
+            name: "tf",
+            required: true,
+            schema: { type: "string", enum: timeframes },
+          },
+          {
+            in: "query",
+            name: "before",
+            required: true,
+            schema: { type: "string" },
+          },
+        ],
+        responses: { 200: response(z.toJSONSchema(HistoryPage)) },
+      },
+    },
     "/api/v1/market/demo-chart": {
       get: {
         security: [{ reader: [] }],
@@ -47,6 +93,7 @@ save("openapi", {
             z.toJSONSchema(
               z.strictObject({
                 feed: DemoChart.nullable(),
+                control: Control.optional(),
                 auto: AutoJournal.nullable().optional(),
                 bea: Bea.nullable().optional(),
                 research: DemoResearch.nullable().optional(),

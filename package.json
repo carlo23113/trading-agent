@@ -46,6 +46,7 @@
     "risk:stop": "node --import tsx scripts/stop.ts",
     "decision:replay": "sh scripts/python-service.sh analysis python -m app.llm.replay",
     "generate": "tsx scripts/generate.ts && openapi-typescript packages/contracts/openapi.json -o packages/contracts/client.d.ts",
+    "demo:key": "sh scripts/python-service.sh analysis python -m app.demo_key",
     "demo:auto": "sh scripts/python-service.sh analysis python -m app.auto_review",
     "demo:review": "sh scripts/python-service.sh analysis python -m app.review_once",
     "dev": "tsc -p tsconfig.build.json && sh scripts/stack.sh \"pnpm --filter @gold/web exec nuxt dev --host 127.0.0.1\"",

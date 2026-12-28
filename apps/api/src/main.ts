@@ -1,3 +1,4 @@
+import { ReviewController } from "./review-control";
 import { MacFeedController } from "./mac-feed";
 import { BacktestController } from "./backtests";
 import { RiskController } from "./risk";
@@ -28,6 +29,7 @@ function failure(res: Response, code: number) {
     401: "Authentication required",
     404: "Route unavailable",
     403: "Fixture account required",
+    409: "Check saved demo key, fresh demo quotes and review status",
     422: "Check query, timeframe and UTC range. No request body allowed",
     429: "Retry later",
     503: "Check migrations, PostgreSQL, Redis and analysis",
@@ -97,6 +99,7 @@ class Health {
     Health,
     MarketController,
     MacFeedController,
+    ReviewController,
     CalendarController,
     DecisionsController,
     RiskController,

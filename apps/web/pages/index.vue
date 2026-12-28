@@ -120,6 +120,47 @@ const { data } = await useAsyncData("probes", async () => {
 
 type Payload =
   paths["/api/v1/market/demo-chart"]["get"]["responses"][200]["content"]["application/json"];
+const monitor = ref<NonNullable<Payload["control"]>["state"] | "UNKNOWN">(
+  "UNKNOWN",
+);
+const running = computed(
+  () => monitor.value === "ON" || monitor.value === "LIMIT",
+);
+const switching = ref(false);
+const toggleError = ref("");
+async function toggleMonitor() {
+  const action = running.value ? "off" : "on";
+  if (
+    action === "on" &&
+    !window.confirm(
+      "Enable paid OpenAI reviews for this local app session? Estimated limit $0.50 per Manila day. Trading stays disabled.",
+    )
+  )
+    return;
+  switching.value = true;
+  toggleError.value = "";
+  try {
+    const res = await $fetch<NonNullable<Payload["control"]>>(
+      "/api/auto-review",
+      {
+        method: "POST",
+        headers: {
+          "X-Review-Action": action,
+          "Idempotency-Key": crypto.randomUUID(),
+        },
+        retry: 0,
+      },
+    );
+    monitor.value = res.state;
+  } catch {
+    toggleError.value =
+      action === "on"
+        ? "Could not start. Save your key with npm run demo:key and check fresh demo quotes."
+        : "Stop not confirmed. Check the local API or stop npm run dev.";
+  } finally {
+    switching.value = false;
+  }
+}
 const auto = shallowRef<Payload["auto"]>(null);
 const bea = shallowRef<Payload["bea"]>(null);
 const focusText = {
@@ -153,6 +194,8 @@ async function poll() {
     cache: "no-store",
   }).catch(() => null);
   if (disposed) return;
+  if (!switching.value && response?.control)
+    monitor.value = response.control.state;
   const next = response?.feed;
   const age = next ? Date.now() - next.timeMs : Infinity;
   clearTimeout(expiry);
@@ -233,6 +276,27 @@ onBeforeUnmount(() => {
         switches automatically when fresh quotes arrive.
       </details>
     </section>
+    <section
+      v-if="showingDemo || running || monitor === 'FAILED'"
+      class="review-control"
+    >
+      <button
+        type="button"
+        role="switch"
+        aria-label="Automatic AI review"
+        :aria-checked="running"
+        :disabled="switching || (!running && (!fresh || monitor === 'UNKNOWN'))"
+        @click="toggleMonitor"
+      >
+        <span></span> Auto AI review · {{ switching ? "Updating…" : monitor }}
+      </button>
+      <p>OpenAI · $0.50 daily estimate cap · Trading disabled</p>
+      <p v-if="monitor === 'FAILED'" role="alert">
+        Review stopped. Check your API key, quota and connection before
+        restarting.
+      </p>
+      <p v-if="toggleError" role="alert">{{ toggleError }}</p>
+    </section>
     <article v-if="showingDemo && demo" aria-label="MT5 demo chart">
       <div class="ticker">
         <strong>{{ demo.symbol }}</strong> Bid {{ demo.bid }} · Ask
@@ -248,6 +312,8 @@ onBeforeUnmount(() => {
         :analysis="null"
         :calendar="null"
         :demo-digits="demo.digits"
+        :demo-symbol="demo.symbol"
+        :fresh="fresh"
         :key="demo.symbol"
       />
       <p>
@@ -266,8 +332,7 @@ onBeforeUnmount(() => {
           Daily budget too low for another review.
         </p>
         <p v-if="!auto.entries.length">
-          No automatic reviews yet. Start <code>npm run demo:auto</code> in a
-          separate terminal.
+          No automatic reviews yet. Enable Auto AI review above to start.
         </p>
         <template v-else>
           <p>Last 10 observations · Historical only · All decisions WAIT</p>
@@ -687,5 +752,49 @@ article {
 .stamp {
   font-size: 12px;
   overflow-wrap: anywhere;
+}
+</style>
+
+<style scoped>
+.review-control {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: 16px 0;
+}
+.review-control button {
+  font: inherit;
+  border-radius: 24px;
+  border: 1px solid var(--line);
+  padding: 10px 16px;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  color: var(--ink);
+  background: transparent;
+  cursor: pointer;
+}
+.review-control span {
+  background: #78858b;
+  border-radius: 15px;
+  padding: 3px;
+  width: 34px;
+  display: flex;
+}
+.review-control span::after {
+  content: "";
+  background: white;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+}
+.review-control [aria-checked="true"] span {
+  background: #008464;
+  justify-content: flex-end;
+}
+.review-control p {
+  font-size: 14px;
+  margin: 0;
 }
 </style>

@@ -15,6 +15,52 @@ test("moves from historical replay to read-only demo data and labels feed loss",
   });
   expect(res.status()).toBe(200);
   expect(await res.json()).toEqual({ feed: null });
+  expect(
+    (await request.post("http://127.0.0.1:3300/api/auto-review")).status(),
+  ).toBe(403);
+  expect(
+    (
+      await request.post("http://127.0.0.1:3310/api/v1/market/auto-review/on")
+    ).status(),
+  ).toBe(401);
+  const off = await request.post("http://127.0.0.1:3300/api/auto-review", {
+    headers: {
+      origin: "http://127.0.0.1:3300",
+      "Sec-Fetch-Site": "same-origin",
+      "X-Review-Action": "off",
+      "Idempotency-Key": "a5dc41a6-b59d-46db-b5e2-3f8779166045",
+    },
+  });
+  expect(off.status()).toBe(200);
+  expect(await off.json()).toEqual({ state: "OFF" });
+  let state = "OFF";
+  await page.route("**/api/auto-review", (route) => {
+    state = route.request().headers()["x-review-action"].toUpperCase();
+    return route.fulfill({ json: { state } });
+  });
+  await page.route("**/api/demo-history?*", (route) => {
+    const q = new URL(route.request().url()).searchParams;
+    const tf = q.get("tf");
+    const first = q.get("before") === "0";
+    const end = first
+      ? Math.floor(Date.now() / 60000) * 60000
+      : Number(q.get("before")) * 1000 - 60000;
+    const bars = Array.from({ length: 100 }, (_, i) => {
+      const t = end - (99 - i) * 60000;
+      return {
+        openAt: new Date(t).toISOString(),
+        closeAt: new Date(t + 60000).toISOString(),
+        open: "100",
+        high: "101",
+        low: "99",
+        close: "100",
+        tickVolume: 1,
+      };
+    });
+    return route.fulfill({
+      json: { tf, symbol: "XAUUSDm", more: first, bars },
+    });
+  });
   let online = true;
   const now = Date.now();
   await page.route("**/api/demo-chart", (route) => {
@@ -72,6 +118,7 @@ test("moves from historical replay to read-only demo data and labels feed loss",
       json: online
         ? {
             feed: { ...feed, timeMs: Date.now() },
+            control: { state },
             research,
             auto: {
               limitMicro: 500000,
@@ -132,6 +179,19 @@ test("moves from historical replay to read-only demo data and labels feed loss",
     page.getByRole("region", { name: "Local market model" }),
   ).toBeVisible();
   await expect(page.getByRole("list").getByText("M5 · ATR 14")).toBeVisible();
+  const toggle = page.getByRole("switch", { name: "Automatic AI review" });
+  page.once("dialog", (dialog) => dialog.accept());
+  await toggle.click();
+  await expect(toggle).toBeChecked();
+  await toggle.click();
+  await expect(toggle).not.toBeChecked();
+  await page.getByRole("button", { name: "M1", exact: true }).click();
+  await expect(page.getByText(/99 closed M1 bars/)).toBeVisible();
+  await page.getByRole("button", { name: "Load all", exact: true }).click();
+  await expect(page.getByText(/199 closed M1 bars/)).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "MN1", exact: true }),
+  ).toBeVisible();
   await page.getByRole("button", { name: "H1", exact: true }).click();
   online = false;
   await expect(page.getByText(/Demo feed stale/)).toBeVisible();

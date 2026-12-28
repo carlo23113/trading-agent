@@ -11,6 +11,17 @@ export class AuthGuard implements CanActivate {
   canActivate(context: ExecutionContext) {
     if (this.reflector.get(PublicProbe, context.getHandler()) === true)
       return true;
+    if (this.reflector.get(ReviewOwner, context.getHandler())) {
+      const token = process.env.REVIEW_CONTROL_TOKEN;
+      if (
+        token &&
+        /^[a-f0-9]{64}$/.test(token) &&
+        context.switchToHttp().getRequest().headers.authorization ===
+          `Bearer ${token}`
+      )
+        return true;
+      throw new UnauthorizedException();
+    }
     if (this.reflector.get(FixtureReader, context.getHandler()) === true) {
       const token = process.env.MARKET_READ_TOKEN;
       if (
@@ -25,3 +36,5 @@ export class AuthGuard implements CanActivate {
   }
 }
 export const FixtureReader = Reflector.createDecorator<boolean>();
+
+export const ReviewOwner = Reflector.createDecorator<boolean>();

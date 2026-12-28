@@ -1,5 +1,5 @@
 // Display-only gold quotes and candles. Attach to one dedicated demo chart.
-#property version "1.01"
+#property version "1.02"
 #property indicator_chart_window
 #property indicator_plots 0
 #property indicator_buffers 0
@@ -65,11 +65,11 @@ string Price(const double value)
    return "\""+DoubleToString(value,digits)+"\"";
 }
 
-string SeriesJson(const ENUM_TIMEFRAMES tf,const long offset)
+string SeriesJson(const ENUM_TIMEFRAMES tf,const long offset,const int shift=0,const int limit=49)
 {
    MqlRates rows[];
-   int count=CopyRates(_Symbol,tf,0,49,rows);
-   if(count<2 || !SeriesInfoInteger(_Symbol,tf,SERIES_SYNCHRONIZED)) return "";
+   int count=CopyRates(_Symbol,tf,shift,limit,rows);
+   if(count<1 || (limit==49 && shift==0 && count<2) || !SeriesInfoInteger(_Symbol,tf,SERIES_SYNCHRONIZED)) return "";
    string result="[";
    for(int i=0;i<count;i++)
    {
@@ -79,6 +79,52 @@ string SeriesJson(const ENUM_TIMEFRAMES tf,const long offset)
          IntegerToString(rows[i].tick_volume)+"]";
    }
    return result+"]";
+}
+
+// History uses an independent bounded request. No arbitrary filenames or symbols.
+void HistoryPage(const long offset)
+{
+   static string done="";
+   const string request="GoldDemoHistory-v1.txt";
+   if(!FileIsExist(request)) return;
+   int f=FileOpen(request,FILE_READ|FILE_TXT|FILE_ANSI);
+   if(f==INVALID_HANDLE) return;
+   if(FileSize(f)>96){FileClose(f);return;}
+   string parts[];
+   int fields=StringSplit(FileReadString(f),'|',parts);
+   FileClose(f);
+   if(fields!=4 || parts[0]==done || StringLen(parts[0])!=32 ||
+      MathAbs((double)((long)TimeGMT()-StringToInteger(parts[3])))>8) return;
+   for(int i=0;i<32;i++)
+      if(StringFind("0123456789abcdef",StringSubstr(parts[0],i,1))<0) return;
+   ENUM_TIMEFRAMES frames[]={PERIOD_M1,PERIOD_M2,PERIOD_M3,PERIOD_M4,PERIOD_M5,PERIOD_M6,
+      PERIOD_M10,PERIOD_M12,PERIOD_M15,PERIOD_M20,PERIOD_M30,PERIOD_H1,PERIOD_H2,
+      PERIOD_H3,PERIOD_H4,PERIOD_H6,PERIOD_H8,PERIOD_H12,PERIOD_D1,PERIOD_W1,PERIOD_MN1};
+   int index=(int)StringToInteger(parts[1]);
+   long before=StringToInteger(parts[2]);
+   if(index<0 || index>=ArraySize(frames) || before<0 || before>(long)TimeGMT()) return;
+   ENUM_TIMEFRAMES tf=frames[index];
+   int shift=0;
+   if(before>0)
+   {
+      int anchor=iBarShift(_Symbol,tf,(datetime)(before+offset),true);
+      if(anchor<0) return;
+      shift=anchor+1;
+   }
+   int total=Bars(_Symbol,tf);
+   if(total<=0){MqlRates warm[];CopyRates(_Symbol,tf,0,2048,warm);return;}
+   int limit=(int)MathMin(2048,total-shift);
+   string data=limit>0?SeriesJson(tf,offset,shift,limit):"[]";
+   if(data=="" || !IsDemo()) return;
+   string body="{\"id\":\""+parts[0]+"\",\"symbol\":\""+_Symbol+"\",\"offset\":"+IntegerToString(offset)+
+      ",\"more\":"+(total>shift+limit?"true":"false")+",\"rows\":"+data+"}";
+   const string tmp="GoldDemoHistory-v1.tmp";
+   int handle=FileOpen(tmp,FILE_WRITE|FILE_TXT|FILE_ANSI,0,CP_UTF8);
+   if(handle==INVALID_HANDLE) return;
+   uint n=FileWriteString(handle,body);
+   FileClose(handle);
+   if(n==(uint)StringLen(body) && IsDemo() && FileMove(tmp,0,"GoldDemoHistory-v1.json",FILE_REWRITE))
+      done=parts[0];
 }
 
 void OnTimer()
@@ -103,7 +149,7 @@ void OnTimer()
       return;
    }
    MqlTick tick;
-   if(!SymbolInfoTick(_Symbol,tick) || tick.bid<=0 || tick.ask<tick.bid || tick.time_msc<=last_written) return;
+   if(!SymbolInfoTick(_Symbol,tick) || tick.bid<=0 || tick.ask<tick.bid) return;
    long offset=(long)MathRound((double)(TimeTradeServer()-TimeGMT())/900.0)*900;
    long utc=tick.time_msc-offset*1000;
    if(MathAbs((double)(utc-(long)TimeGMT()*1000))>3000)
@@ -111,6 +157,8 @@ void OnTimer()
       Status("Waiting for a fresh quote. Check the market session and Mac clock.");
       return;
    }
+   HistoryPage(offset);
+   if(tick.time_msc<=last_written) return;
    string m5=SeriesJson(PERIOD_M5,offset);
    string m15=SeriesJson(PERIOD_M15,offset);
    string h1=SeriesJson(PERIOD_H1,offset);

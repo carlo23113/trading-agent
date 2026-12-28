@@ -103,3 +103,58 @@ it("keeps the timer during a disconnect and stops on changed identity", () => {
   expect(guard).toContain("if(!IsDemo())");
   expect(guard).not.toMatch(/\b(login|server)\s*=[^=]/);
 });
+
+import { historyPage, timeframes } from "../packages/contracts/mac-feed";
+it("validates extended MT5 history independently of research samples", () => {
+  const feed = parseFeed(sample(), now);
+  const end = Date.parse(feed.series.M5[1].openAt) / 1000;
+  const rows = Array.from({ length: 2048 }, (_, i) => [
+    end - (2047 - i) * 300,
+    "100",
+    "101",
+    "99",
+    "100",
+    1,
+  ]);
+  const raw = {
+    symbol: feed.symbol,
+    offset: feed.offset,
+    id: "nonce",
+    more: true,
+    rows,
+  };
+  const query = { tf: "M5" as const, before: "0" };
+  expect(historyPage(raw, "nonce", feed, query).bars.length).toBe(2048);
+  expect(() => historyPage(raw, "wrong", feed, query)).toThrow();
+  expect(() =>
+    historyPage({ ...raw, rows: rows.slice(0, 3) }, "nonce", feed, query),
+  ).toThrow();
+  expect(() =>
+    historyPage({ ...raw, rows: [rows[0], rows[0]] }, "nonce", feed, query),
+  ).toThrow();
+  expect(() =>
+    historyPage({ ...raw, symbol: "GOLD" }, "nonce", feed, query),
+  ).toThrow();
+  expect(timeframes.length).toBe(21);
+  const source = readFileSync("services/mac-feed/GoldDemoFeed.mq5", "utf8");
+  expect(source.match(/PERIOD_[A-Z0-9]+/g)?.slice(0, 21)).toEqual(
+    timeframes.map((t) => `PERIOD_${t}`),
+  );
+});
+it("rolls monthly bars by calendar month in broker time", () => {
+  const feed = parseFeed(sample(), now);
+  const start = Date.parse("2026-11-30T22:00:00Z") / 1000;
+  const page = historyPage(
+    {
+      symbol: feed.symbol,
+      offset: feed.offset,
+      id: "a",
+      more: false,
+      rows: [[start, "100", "101", "99", "100", 1]],
+    },
+    "a",
+    feed,
+    { tf: "MN1", before: "0" },
+  );
+  expect(page.bars[0].closeAt).toBe("2026-12-31T22:00:00.000Z");
+});

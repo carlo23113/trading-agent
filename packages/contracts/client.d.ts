@@ -4,6 +4,103 @@
  */
 
 export interface paths {
+    "/api/v1/market/auto-review/{action}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "Idempotency-Key": string;
+                };
+                path: {
+                    action: "on" | "off";
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Process status */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {string} */
+                            state: "ON" | "OFF" | "LIMIT" | "FAILED";
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/market/demo-history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query: {
+                    tf: "M1" | "M2" | "M3" | "M4" | "M5" | "M6" | "M10" | "M12" | "M15" | "M20" | "M30" | "H1" | "H2" | "H3" | "H4" | "H6" | "H8" | "H12" | "D1" | "W1" | "MN1";
+                    before: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Process status */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {string} */
+                            tf: "M1" | "M2" | "M3" | "M4" | "M5" | "M6" | "M10" | "M12" | "M15" | "M20" | "M30" | "H1" | "H2" | "H3" | "H4" | "H6" | "H8" | "H12" | "D1" | "W1" | "MN1";
+                            /** @enum {string} */
+                            symbol: "XAUUSD" | "XAUUSD.demo" | "XAUUSDm" | "GOLD";
+                            more: boolean;
+                            bars: {
+                                /** Format: date-time */
+                                openAt: string;
+                                /** Format: date-time */
+                                closeAt: string;
+                                open: string;
+                                high: string;
+                                low: string;
+                                close: string;
+                                tickVolume: number;
+                            }[];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/market/demo-chart": {
         parameters: {
             query?: never;
@@ -55,6 +152,10 @@ export interface paths {
                                     }[];
                                 };
                             } | null;
+                            control?: {
+                                /** @enum {string} */
+                                state: "ON" | "OFF" | "LIMIT" | "FAILED";
+                            };
                             auto?: {
                                 /** @constant */
                                 limitMicro: 500000;

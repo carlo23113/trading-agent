@@ -9,7 +9,34 @@ import type {
 import type { paths } from "../../../packages/contracts/client";
 type View =
   paths["/api/v1/market/snapshot/latest"]["get"]["responses"][200]["content"]["application/json"];
+type HistoryPage =
+  paths["/api/v1/market/demo-history"]["get"]["responses"][200]["content"]["application/json"];
+const frames: HistoryPage["tf"][] = [
+  "M1",
+  "M2",
+  "M3",
+  "M4",
+  "M5",
+  "M6",
+  "M10",
+  "M12",
+  "M15",
+  "M20",
+  "M30",
+  "H1",
+  "H2",
+  "H3",
+  "H4",
+  "H6",
+  "H8",
+  "H12",
+  "D1",
+  "W1",
+  "MN1",
+];
 const props = defineProps<{
+  demoSymbol?: string;
+  fresh?: boolean;
   series: Record<
     string,
     {
@@ -35,7 +62,100 @@ const error = ref(false);
 let markers: ISeriesMarkersPluginApi<Time> | undefined;
 let chart: IChartApi | undefined;
 let candles: ISeriesApi<"Candlestick"> | undefined;
-const bars = computed(() => props.series[tf.value] ?? []);
+const history = shallowRef<HistoryPage["bars"]>([]);
+const more = ref(false),
+  loading = ref(false),
+  all = ref(false),
+  issue = ref(false),
+  tableOpen = ref(false);
+const bars = computed(() => {
+  const recent = props.series[tf.value] ?? [];
+  if (!history.value.length) return recent;
+  if (!recent.length) return history.value;
+  return [
+    ...history.value.filter((b) => b.openAt < recent[0].openAt),
+    ...recent,
+  ];
+});
+let generation = 0;
+let refresh: ReturnType<typeof setTimeout> | undefined;
+let disposed = false;
+async function load(older = false) {
+  if (disposed || !props.demoSymbol || !props.fresh || loading.value) return;
+  clearTimeout(refresh);
+  const selected = tf.value,
+    version = generation;
+  const before =
+    older && history.value.length
+      ? Date.parse(history.value[0].openAt) / 1000
+      : 0;
+  loading.value = true;
+  try {
+    const page = await $fetch<HistoryPage>("/api/demo-history", {
+      headers: { "X-Chart-Reader": "dashboard" },
+      query: { tf: selected, before },
+      timeout: 5500,
+      retry: 0,
+      cache: "no-store",
+    });
+    if (
+      disposed ||
+      version !== generation ||
+      page.tf !== selected ||
+      page.symbol !== props.demoSymbol
+    )
+      return;
+    issue.value = false;
+    const first = !history.value.length;
+    if (older) {
+      history.value = [...page.bars, ...history.value];
+      more.value = page.more;
+    } else if (first) {
+      history.value = page.bars;
+      more.value = page.more;
+    } else if (page.bars.length) {
+      history.value = [
+        ...history.value.filter((b) => b.openAt < page.bars[0].openAt),
+        ...page.bars,
+      ];
+    }
+    if (first || older) draw();
+    else draw(false, true);
+    if (!more.value) all.value = false;
+  } catch {
+    if (version === generation) {
+      issue.value = true;
+      all.value = false;
+    }
+  } finally {
+    if (!disposed && version === generation) {
+      loading.value = false;
+      if (all.value && more.value)
+        refresh = setTimeout(() => void load(all.value), 1800);
+      else
+        refresh = setTimeout(
+          () => void load(),
+          props.series[selected] && !issue.value ? 60000 : 4500,
+        );
+    }
+  }
+}
+watch(tf, () => {
+  generation++;
+  clearTimeout(refresh);
+  history.value = [];
+  loading.value = false;
+  all.value = false;
+  more.value = false;
+  issue.value = false;
+  void load();
+});
+watch(
+  () => props.fresh,
+  (v) => {
+    if (v) void load();
+  },
+);
 const format = computed(
   () =>
     new Intl.DateTimeFormat("en-GB", {
@@ -48,58 +168,72 @@ const format = computed(
     }),
 );
 const publications = computed(() =>
-  bars.value.flatMap((bar) => {
-    const labels = props.calendar?.events
-      .filter(
-        ({ current: e }) =>
-          e.releasedAt &&
-          e.releasedAt >= bar.openAt &&
-          e.releasedAt < bar.closeAt,
-      )
-      .map(({ current: e }) => e.eventType);
-    return labels?.length
-      ? [
-          {
-            time: (Date.parse(bar.openAt) / 1000) as UTCTimestamp,
-            position: "aboveBar" as const,
-            color: "#efc378",
-            shape: "circle" as const,
-            text: labels.join(" · "),
-          },
-        ]
-      : [];
-  }),
+  props.calendar
+    ? bars.value.flatMap((bar) => {
+        const labels = props.calendar?.events
+          .filter(
+            ({ current: e }) =>
+              e.releasedAt &&
+              e.releasedAt >= bar.openAt &&
+              e.releasedAt < bar.closeAt,
+          )
+          .map(({ current: e }) => e.eventType);
+        return labels?.length
+          ? [
+              {
+                time: (Date.parse(bar.openAt) / 1000) as UTCTimestamp,
+                position: "aboveBar" as const,
+                color: "#efc378",
+                shape: "circle" as const,
+                text: labels.join(" · "),
+              },
+            ]
+          : [];
+      })
+    : [],
 );
-function draw(fit = true) {
+function draw(fit = true, replace = false) {
   if (!chart || !candles) return;
   const formatter = format.value;
   const timeLabel = (time: Time) => formatter.format(Number(time) * 1000);
   chart.applyOptions({
     localization: { timeFormatter: timeLabel },
     timeScale: {
+      minBarSpacing: 0.001,
       timeVisible: true,
       secondsVisible: false,
       tickMarkFormatter: timeLabel,
     },
   });
-  candles.setData(
-    bars.value.map((b) => ({
-      time: (Date.parse(b.openAt) / 1000) as UTCTimestamp,
-      open: Number(b.open),
-      high: Number(b.high),
-      low: Number(b.low),
-      close: Number(b.close),
-    })),
-  );
+  const points = bars.value;
+  const point = (b: (typeof points)[number]) => ({
+    time: (Date.parse(b.openAt) / 1000) as UTCTimestamp,
+    open: Number(b.open),
+    high: Number(b.high),
+    low: Number(b.low),
+    close: Number(b.close),
+  });
+  if (
+    !fit &&
+    !replace &&
+    points.length > 0 &&
+    props.demoSymbol &&
+    candles.data().length > 0 &&
+    Number(candles.data().at(-1)?.time) <=
+      Date.parse(points.at(-1)!.openAt) / 1000
+  ) {
+    candles.update(point(points.at(-1)!));
+  } else candles.setData(points.map(point));
   markers?.setMarkers(publications.value);
   if (fit) chart.timeScale().fitContent();
 }
 watch([tf, zone], () => draw());
 watch(
-  () => props.series,
+  () => bars.value,
   () => draw(false),
 );
 onMounted(async () => {
+  void load();
   try {
     const { createChart, CandlestickSeries, ColorType, createSeriesMarkers } =
       await import("lightweight-charts");
@@ -152,12 +286,18 @@ onMounted(async () => {
     error.value = true;
   }
 });
-onBeforeUnmount(() => chart?.remove());
+onBeforeUnmount(() => {
+  disposed = true;
+  clearTimeout(refresh);
+  chart?.remove();
+});
 </script>
 <template>
   <div class="tools">
     <button
-      v-for="key in ['M5', 'M15', 'H1', 'H4']"
+      v-for="key in demoDigits === undefined
+        ? ['M5', 'M15', 'H1', 'H4']
+        : frames"
       :key="key"
       :aria-pressed="tf === key"
       @click="tf = key"
@@ -169,7 +309,32 @@ onBeforeUnmount(() => chart?.remove());
       <option>UTC</option>
     </select>
   </div>
-  <p aria-live="polite">
+  <div class="tools" v-if="demoSymbol">
+    <button @click="draw()">Fit loaded</button>
+    <button
+      v-if="more"
+      :disabled="loading || all || !fresh"
+      @click="load(true)"
+    >
+      Load older
+    </button>
+    <button
+      v-if="more"
+      :disabled="!fresh"
+      @click="
+        all = !all;
+        if (all) load(true);
+      "
+    >
+      {{ all ? "Stop loading" : "Load all" }}
+    </button>
+    <p v-if="loading">Loading {{ tf }} history…</p>
+    <p v-else-if="issue">
+      History unavailable. Check GoldDemoFeed v1.02 in MT5.
+    </p>
+    <p v-else-if="history.length && !more">All available MT5 history loaded</p>
+  </div>
+  <p v-if="bars.length" aria-live="polite">
     <template v-if="demoDigits !== undefined"
       >{{ bars.length - 1 }} closed {{ tf }} bars · Forming candle
       opened</template
@@ -203,7 +368,7 @@ onBeforeUnmount(() => chart?.remove());
     {{ publications.map((p) => p.text).join(", ") }}
   </p>
   <p v-if="error">Chart unavailable</p>
-  <details>
+  <details @toggle="tableOpen = ($event.target as HTMLDetailsElement).open">
     <summary>
       {{
         demoDigits === undefined
@@ -211,7 +376,7 @@ onBeforeUnmount(() => chart?.remove());
           : "Candle data · Last row forming"
       }}
     </summary>
-    <table>
+    <table v-if="tableOpen">
       <thead>
         <tr>
           <th

@@ -9,6 +9,7 @@ import sys
 from time import time
 import warnings
 
+from .demo_key import saved_key
 from .demo import DemoSnapshot, research
 from .demo_summary import DemoSummary
 from .llm.provider import MODEL, configured
@@ -45,8 +46,10 @@ def main() -> int:
             return 0
         with warnings.catch_warnings():
             warnings.simplefilter("error", getpass.GetPassWarning)
-            key = os.getenv("OPENAI_API_KEY") or getpass.getpass(
-                "OpenAI API key (hidden): "
+            key = (
+                os.getenv("OPENAI_API_KEY")
+                or saved_key()
+                or getpass.getpass("OpenAI API key (hidden): ")
             )
         if not key.strip():
             print("No key supplied. No request sent.")

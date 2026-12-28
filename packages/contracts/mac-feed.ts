@@ -178,3 +178,99 @@ export const AutoJournal = z.strictObject({
     )
     .max(10),
 });
+
+export const timeframes = [
+  "M1",
+  "M2",
+  "M3",
+  "M4",
+  "M5",
+  "M6",
+  "M10",
+  "M12",
+  "M15",
+  "M20",
+  "M30",
+  "H1",
+  "H2",
+  "H3",
+  "H4",
+  "H6",
+  "H8",
+  "H12",
+  "D1",
+  "W1",
+  "MN1",
+] as const;
+export const HistoryQuery = z.strictObject({
+  tf: z.enum(timeframes),
+  before: z.string().regex(/^(0|[1-9]\d{0,9})$/),
+});
+export const HistoryPage = z.strictObject({
+  tf: z.enum(timeframes),
+  symbol: wire.shape.symbol,
+  more: z.boolean(),
+  bars: z.array(displayBar).max(2048),
+});
+export const Control = z.strictObject({
+  state: z.enum(["ON", "OFF", "LIMIT", "FAILED"]),
+});
+
+export function historyPage(
+  raw: unknown,
+  id: string,
+  feed: Feed,
+  { tf, before }: z.infer<typeof HistoryQuery>,
+) {
+  const { symbol, offset, more, rows } = z
+    .strictObject({
+      id: z.literal(id),
+      symbol: z.literal(feed.symbol),
+      offset: z.literal(feed.offset),
+      more: z.boolean(),
+      rows: z.array(candle).max(2048),
+    })
+    .parse(raw);
+  if ((more || before === "0") && !rows.length) throw Error("Incomplete page");
+  const width =
+    tf === "W1"
+      ? 604800
+      : tf === "D1"
+        ? 86400
+        : tf === "MN1"
+          ? 0
+          : Number(tf.slice(1)) * (tf.startsWith("H") ? 3600 : 60);
+  let end = 0;
+  const bars = rows.map(([start, open, high, low, close, tickVolume]) => {
+    const local = new Date((start + offset) * 1000);
+    if (width === 0 && local.getUTCDate() !== 1) throw Error("Invalid month");
+    local.setUTCMonth(local.getUTCMonth() + 1);
+    const until = width ? start + width : local.getTime() / 1000 - offset;
+    if (
+      start < end ||
+      start * 1000 > feed.timeMs + 1000 ||
+      (Number(before) > 0 && until > Number(before)) ||
+      (start + offset) % (width === 0 || tf === "W1" ? 86400 : width) !== 0 ||
+      ![open, high, low, close].every(
+        (v) =>
+          new Decimal(v).decimalPlaces() <= feed.digits &&
+          new Decimal(v).gte(low) &&
+          new Decimal(v).lte(high),
+      )
+    )
+      throw Error("Invalid history");
+    end = until;
+    return {
+      openAt: new Date(start * 1000).toISOString(),
+      closeAt: new Date(until * 1000).toISOString(),
+      open,
+      high,
+      low,
+      close,
+      tickVolume,
+    };
+  });
+  if (before === "0" && end * 1000 <= feed.timeMs)
+    throw Error("Missing current candle");
+  return HistoryPage.parse({ tf, symbol, more, bars });
+}
