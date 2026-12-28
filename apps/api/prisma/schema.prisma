@@ -1,0 +1,12 @@
+datasource db {
+  provider = "postgresql"
+  url = env("DATABASE_URL")
+}
+model Dataset {
+  id String @id @default(uuid()) @db.Uuid
+  manifest Json @db.JsonB
+  checksum String @unique
+  source String
+  createdAt DateTime @default(now()) @db.Timestamptz(6) @map("created_at")
+  @@map("datasets")
+}

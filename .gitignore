@@ -1,0 +1,14 @@
+.env*
+!.env.example
+.tools/
+node_modules/
+.venv/
+.nuxt/
+.output/
+dist/
+__pycache__/
+.*_cache/
+*.log
+*.pem
+*.key
+test-results/

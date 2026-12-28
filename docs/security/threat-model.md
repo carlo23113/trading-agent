@@ -1,0 +1,11 @@
+# Local security boundary
+
+Treat the local OS user and Docker daemon as trusted. Keep all ports on loopback. The randomly initialized database owner is for migrations and local fixtures only. Redis is unauthenticated. Other local processes may read it or impersonate health probes. Do not deploy this profile on shared hosts. Never publish .env, generated caches or logs. Rotate the database role password and both local environment fields together while services are stopped.
+
+Only process probes are public. Nest rejects every undecorated route and rate limits requests. No sessions, account data, HTML injection, model tools, queue consumers or writes to a terminal exist. Unknown service state cannot arm entries. Fixture examples are untrusted data and confer no authorization. Zod performs semantic checks beyond the generated structural schemas. Lockfiles constrain dependency drift but cannot prevent compromised releases. Review scan findings before upgrades.
+
+Before protected routes, implement verified sessions, account-scoped RBAC, MFA, secure cookies, CSRF and audit. Before distributed operation, isolate identities and networks, use mTLS, least privilege database roles, request limits and secret rotation. Treat news and model text as hostile. Require snapshot validation, freshness, immutable evidence, transaction locks, idempotency, signed expiring commands, account checks and reconciliation before any demo execution. Halt on uncertain state, feed loss or terminal failure. See README sections 7–10 and 17 for release gates.
+
+## Dependency review
+
+The initial production audit returned 24 high, 18 moderate and 3 low advisories in the Nuxt 3 tree. Affected dependencies include Nitro, Vite builder, schema, tar, minimatch, css-what, parse5 and domutils. Fixes listed require major changes or are unavailable. Do not force incompatible transitive overrides. Review Nuxt 3 support and retest a patched stack before deployment. Run pnpm audit --prod for detailed findings. CI currently blocks critical advisories.

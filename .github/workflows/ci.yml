@@ -1,0 +1,40 @@
+name: Foundation
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  simulation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      NUXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.16.0
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.10.9"
+      - run: corepack enable && pnpm install --frozen-lockfile
+      - run: uv sync --locked --project services/analysis
+      - run: pnpm generate && git diff --exit-code -- packages/contracts
+      - run: pnpm init:local && docker compose up -d --wait postgres redis
+      - run: pnpm db:migrate:dev && pnpm db:seed:fixtures
+      - run: pnpm lint && pnpm typecheck && pnpm test
+      - run: pnpm exec playwright install --with-deps chromium --only-shell
+      - run: pnpm test:e2e
+      - run: pnpm audit --prod --audit-level critical
+      - uses: aquasecurity/trivy-action@0.33.1
+        with:
+          scan-type: fs
+          scanners: secret
+          exit-code: "1"
+          skip-dirs: node_modules,services/analysis/.venv,apps/web/.output
+      - uses: anchore/sbom-action@v0
+        with:
+          format: spdx-json
+      - if: always()
+        run: docker compose down

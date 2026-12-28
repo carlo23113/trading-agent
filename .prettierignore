@@ -1,0 +1,10 @@
+pnpm-lock.yaml
+README.md
+packages/contracts/*.json
+packages/contracts/client.d.ts
+**/.*cache/
+.tools/
+**/.output/
+**/.nuxt/
+**/.venv/
+dist/

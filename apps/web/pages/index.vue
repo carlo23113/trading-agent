@@ -1,0 +1,143 @@
+<script setup lang="ts">
+import createClient from "openapi-fetch";
+import type { paths } from "../../../packages/contracts/client";
+const origin = useRuntimeConfig().apiOrigin;
+const { data } = await useAsyncData("probes", async () => {
+  if (!import.meta.server || origin !== "http://127.0.0.1:3100")
+    return { online: false, ready: false };
+  const api = createClient<paths>({ baseUrl: origin, redirect: "error" });
+  const health = await api
+    .GET("/api/v1/health", { signal: AbortSignal.timeout(2000) })
+    .catch(() => null);
+  const h = health?.data;
+  const online =
+    h?.mode === "PAPER" &&
+    h.state === "PAUSED" &&
+    h.entriesEnabled === false &&
+    h.source === "SIMULATED";
+  const readiness = online
+    ? await api
+        .GET("/api/v1/ready", { signal: AbortSignal.timeout(6000) })
+        .catch(() => null)
+    : null;
+  return { online, ready: readiness?.data?.ready === true };
+});
+</script>
+<template>
+  <main>
+    <header>
+      <strong><span>◆</span> GOLD &nbsp; / &nbsp; XAUUSD</strong
+      ><b>PAPER · SIMULATED</b>
+    </header>
+    <section>
+      <small>SYSTEM OVERVIEW</small>
+      <h1>{{ data?.online ? "Entries paused" : "Status unavailable" }}</h1>
+      <p>Fixture environment · No broker connected</p>
+    </section>
+    <dl>
+      <div>
+        <dt>Control plane</dt>
+        <dd>{{ data?.online ? "Online" : "Unverified" }}</dd>
+      </div>
+      <div>
+        <dt>Dependencies</dt>
+        <dd>{{ data?.ready ? "Ready" : "Unavailable" }}</dd>
+      </div>
+      <div>
+        <dt>Market data</dt>
+        <dd>Unavailable</dd>
+      </div>
+      <div>
+        <dt>Execution</dt>
+        <dd>Disabled</dd>
+      </div>
+    </dl>
+    <footer>
+      Checked on page load
+      <a href="/" @click.prevent="reloadNuxtApp({ force: true })"
+        >Refresh status ↻</a
+      >
+    </footer>
+  </main>
+</template>
+<style>
+:root {
+  color-scheme: dark light;
+  --bg: #101519;
+  --ink: #f3f3ed;
+  --line: #354047;
+  --accent: #efc378;
+  --muted: #adbac2;
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    --bg: #faf9f6;
+    --ink: #1c252c;
+    --line: #cdd3d6;
+    --accent: #805000;
+    --muted: #465861;
+  }
+}
+body {
+  background: var(--bg);
+  color: var(--ink);
+  margin: 0;
+  font: 16px system-ui;
+}
+main {
+  width: min(90%, 1040px);
+  margin: auto;
+}
+header,
+footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 28px 0;
+  font-size: 14px;
+}
+header {
+  border-bottom: 1px solid var(--line);
+}
+b,
+span,
+small,
+a {
+  color: var(--accent);
+}
+b {
+  border: 1px solid;
+  padding: 7px 12px;
+  border-radius: 20px;
+}
+section {
+  padding: 10vh 0;
+}
+small {
+  letter-spacing: 0.18em;
+}
+h1 {
+  font-size: clamp(40px, 7vw, 84px);
+  letter-spacing: -0.055em;
+  margin: 12px 0;
+}
+p,
+dt,
+footer {
+  color: var(--muted);
+}
+dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  border-block: 1px solid var(--line);
+  padding: 30px 0;
+  gap: 28px;
+  margin: 0;
+}
+dd {
+  margin: 10px 0 0;
+  font-size: 22px;
+}
+</style>
