@@ -168,3 +168,30 @@ def test_bounded_highlight(monkeypatch, choice):
     assert result.status == ("COMPLETED" if choice == "TREND_ALIGNMENT" else "FAILED")
     assert asyncio.run(runner.run(report)).status == "LIMIT"
     assert len(calls) == 1
+
+
+def test_review_once_cancel(monkeypatch):
+    from app import review_once
+
+    monkeypatch.delenv("CI", raising=False)
+    monkeypatch.delenv("FIXTURE_E2E", raising=False)
+    monkeypatch.setattr(review_once.sys.stdin, "isatty", lambda: True)
+    monkeypatch.setattr(review_once, "snapshot", lambda: None)
+    monkeypatch.setattr("builtins.input", lambda _: "no")
+    monkeypatch.setattr(
+        review_once.getpass,
+        "getpass",
+        lambda _: pytest.fail("Unexpected credential prompt"),
+    )
+    assert review_once.main() == 0
+
+
+def test_review_once_blocks_ci(monkeypatch):
+    from app import review_once
+
+    monkeypatch.setenv("CI", "true")
+    monkeypatch.setattr(review_once.sys.stdin, "isatty", lambda: True)
+    monkeypatch.setattr(
+        review_once, "snapshot", lambda: pytest.fail("Unexpected export read")
+    )
+    assert review_once.main() == 1

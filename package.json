@@ -46,6 +46,7 @@
     "risk:stop": "node --import tsx scripts/stop.ts",
     "decision:replay": "sh scripts/python-service.sh analysis python -m app.llm.replay",
     "generate": "tsx scripts/generate.ts && openapi-typescript packages/contracts/openapi.json -o packages/contracts/client.d.ts",
+    "demo:review": "sh scripts/python-service.sh analysis python -m app.review_once",
     "dev": "tsc -p tsconfig.build.json && sh scripts/stack.sh \"pnpm --filter @gold/web exec nuxt dev --host 127.0.0.1\"",
     "start:test": "FIXTURE_E2E=1 sh scripts/stack.sh \"HOST=127.0.0.1 PORT=3300 node apps/web/.output/server/index.mjs\"",
     "lint": "prettier --check . && biome lint apps/api/src apps/worker/src packages/*/*.ts scripts tests && sh scripts/python-service.sh analysis ruff check app tests && sh scripts/python-service.sh analysis ruff format --check app tests && sh scripts/python-service.sh mt5-bridge ruff check app tests && sh scripts/python-service.sh mt5-bridge ruff format --check app tests",
