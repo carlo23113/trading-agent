@@ -92,9 +92,20 @@ export async function transact(db: Client, action: Action, seed?: Seed) {
         l.leaseUntil = seed.replayUntil;
       }
       await db.query(
-        'INSERT INTO risk_policies(hash,account,version,limits,"approvedBy") VALUES($1,$2,1,$3,$4) ON CONFLICT(hash) DO NOTHING',
+        'INSERT INTO risk_policies(hash,account,version,limits,"approvedBy") VALUES($1,$2,1,$3,$4) ON CONFLICT DO NOTHING',
         [hash, account, policy, "fixture-v1"],
       );
+      // Both the hash and the account/version pair are unique. Verify the
+      // winning row before using it, including on concurrent first start.
+      const registered = await db.query(
+        "SELECT limits FROM risk_policies WHERE account=$1 AND version=$2 AND hash=$3",
+        [account, policy.version, hash],
+      );
+      if (
+        registered.rowCount !== 1 ||
+        digest(registered.rows[0].limits) !== hash
+      )
+        throw Error("Policy mismatch");
       await db.query(
         'INSERT INTO risk_ledgers(account,"policyHash",payload) VALUES($1,$2,$3) ON CONFLICT DO NOTHING',
         [account, hash, l],

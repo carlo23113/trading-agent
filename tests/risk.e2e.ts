@@ -121,6 +121,10 @@ for (const drill of ["halt", "unknown", "pause", "restart", "flatten"]) {
         ]),
       ).toEqual(["APPROVED", "APPROVED"]);
       expect((await a.query("SELECT * FROM risk_outbox")).rowCount).toBe(1);
+      const changedPolicy = { ...seed, policy: { ...p, perTradeBps: 10 } };
+      await expect(transact(b, request, changedPolicy)).rejects.toThrow(
+        "Policy mismatch",
+      );
       const tampered = structuredClone(request);
       tampered.frame.candidate.stopLoss = "3991";
       await expect(transact(b, tampered)).rejects.toThrow(
