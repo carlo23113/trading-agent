@@ -1,6 +1,7 @@
 """Optional, one-shot selection of a descriptive fact. No trade decisions."""
 
 import asyncio
+import httpx
 import json
 import os
 from typing import Literal
@@ -25,7 +26,9 @@ class Summary(Frozen):
 
 
 class DemoSummary:
-    def __init__(self, provider: object):
+    def __init__(self, provider: object, *, interactive: bool = False):
+        self.deadline = 10.0 if interactive else 1.5
+        self.diagnostic = ""
         flag = os.getenv("DEMO_OPENAI_REVIEW", "off")
         if flag not in ("off", "once") or (
             flag == "once" and not isinstance(provider, Responses)
@@ -92,10 +95,13 @@ class DemoSummary:
         }
         try:
             reply = await asyncio.wait_for(
-                self.client.request(body),
-                timeout=min(1.5, int(os.getenv("LLM_TIMEOUT_MS", "10000")) / 1000),
+                self.client.request(body, timeout=self.deadline),
+                timeout=min(
+                    self.deadline, int(os.getenv("LLM_TIMEOUT_MS", "10000")) / 1000
+                ),
             )
             if reply.refused or reply.name != "highlight_fact":
+                self.diagnostic = "The response was incomplete, refused or unsupported."
                 return Summary(
                     status="FAILED",
                     inputTokens=reply.input_tokens,
@@ -103,6 +109,7 @@ class DemoSummary:
                 )
             h = Highlight.model_validate_json(reply.arguments)
             if h.snapshotId != sid or h.focus not in facts:
+                self.diagnostic = "The highlight did not match the supplied evidence."
                 return Summary(
                     status="FAILED",
                     inputTokens=reply.input_tokens,
@@ -114,5 +121,28 @@ class DemoSummary:
                 inputTokens=reply.input_tokens,
                 outputTokens=reply.output_tokens,
             )
+        except (TimeoutError, httpx.TimeoutException):
+            self.diagnostic = (
+                "Request timed out. The provider may still have processed it."
+            )
+        except httpx.HTTPStatusError as exc:
+            code = exc.response.status_code
+            hint = {
+                400: "Check request format and model settings.",
+                401: "Authentication failed. Check the API key.",
+                403: "Access denied. Check project permissions.",
+                404: "Check model availability and project access.",
+                429: exc.response.extensions.get(
+                    "limit_hint", "Check API credits, spending limits and rate limits."
+                ),
+            }.get(code, "Provider unavailable." if code >= 500 else "Request rejected.")
+            self.diagnostic = f"HTTP {code} · {hint}"
+        except httpx.RequestError:
+            self.diagnostic = "Connection failed. Check network and TLS settings."
+        except (ValueError, KeyError, TypeError, IndexError):
+            self.diagnostic = (
+                "The response failed validation or the request settings were invalid."
+            )
         except Exception:
-            return Summary(status="FAILED")
+            self.diagnostic = "Unexpected local review error."
+        return Summary(status="FAILED")

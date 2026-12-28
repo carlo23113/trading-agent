@@ -195,3 +195,63 @@ def test_review_once_blocks_ci(monkeypatch):
         review_once, "snapshot", lambda: pytest.fail("Unexpected export read")
     )
     assert review_once.main() == 1
+
+
+@pytest.mark.parametrize("status", [401, 403, 429, 500, 0])
+def test_review_diagnostic(monkeypatch, status):
+    import asyncio
+    import httpx
+    import json
+    from app.demo_summary import DemoSummary
+    from app.demo import Research
+    from app.llm.provider import Responses
+
+    body = sample()
+    for b in body["series"]["M5"][::2]:
+        b["high"] = str(int(b["high"]) + 3)
+    data = post(monkeypatch, body).json()
+    data.pop("summary")
+    report = Research.model_validate_json(json.dumps(data))
+
+    def respond(request):
+        if not status:
+            raise httpx.ReadTimeout("private-data")
+        if status == 429:
+            return httpx.Response(
+                status,
+                json={
+                    "error": {"code": "insufficient_quota", "message": "private-data"}
+                },
+            )
+        return httpx.Response(status, text="private-data")
+
+    monkeypatch.setenv("DEMO_OPENAI_REVIEW", "once")
+    provider = Responses("private-data", httpx.MockTransport(respond))
+    runner = DemoSummary(provider, interactive=True)
+    assert runner.deadline == 10 and DemoSummary(provider).deadline == 1.5
+    assert asyncio.run(runner.run(report)).status == "FAILED"
+    assert (f"HTTP {status}" if status else "timed out") in runner.diagnostic
+    if status == 429:
+        assert "quota unavailable" in runner.diagnostic
+    assert "private-data" not in runner.diagnostic
+    assert asyncio.run(runner.run(report)).status == "LIMIT"
+
+
+@pytest.mark.parametrize(
+    "code,expected",
+    [
+        ("credit_balance_exhausted", "credit balance"),
+        ("rate_limit_exceeded", "Wait before"),
+        ("project_spend_limit_exceeded", "Project spending"),
+        ("private-data", "Check API credits"),
+    ],
+)
+def test_limit_hint(code, expected):
+    import json
+    from app.llm.provider import limit_hint
+
+    hint = limit_hint(
+        json.dumps({"error": {"code": code, "message": "private-data"}}).encode()
+    )
+    assert expected in hint
+    assert "private-data" not in hint

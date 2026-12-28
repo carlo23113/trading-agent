@@ -50,6 +50,26 @@ class Mock:
         )
 
 
+def limit_hint(raw: bytes | bytearray) -> str:
+    fallback = "Check API credits, spending limits and rate limits."
+    try:
+        error = json.loads(raw)["error"]
+        code = error.get("code") or error.get("type")
+        return {
+            "credit_balance_exhausted": "API credit balance exhausted. Check API billing.",
+            "insufficient_quota": "API quota unavailable. Check billing and usage limits.",
+            "organization_spend_limit_exceeded": "Organization spending limit reached.",
+            "project_spend_limit_exceeded": "Project spending limit reached.",
+            "api_key_spend_limit_exceeded": "API key spending limit reached.",
+            "organization_usage_limit_exceeded": "Organization usage limit reached.",
+            "rate_limit_exceeded": "Rate limit reached. Wait before trying again.",
+            "slow_down": "Request rate increased too quickly. Wait before trying again.",
+            "rate_limit_error": "Rate limit reached. Wait before trying again.",
+        }.get(code, fallback)
+    except (ValueError, KeyError, TypeError, AttributeError, RecursionError):
+        return fallback
+
+
 class Responses:
     model = MODEL
 
@@ -77,11 +97,14 @@ class Responses:
         }
         return await self.request(body)
 
-    async def request(self, body: dict[str, object]) -> Reply:
+    async def request(self, body: dict[str, object], *, timeout: float = 5.0) -> Reply:
         if len(json.dumps(body).encode()) > 16384:
             raise ValueError("Input budget")
         async with httpx.AsyncClient(
-            trust_env=False, transport=self._transport, follow_redirects=False
+            timeout=timeout,
+            trust_env=False,
+            transport=self._transport,
+            follow_redirects=False,
         ) as client:
             async with client.stream(
                 "POST",
@@ -89,12 +112,17 @@ class Responses:
                 headers={"Authorization": "Bearer " + self._key},
                 json=body,
             ) as response:
-                response.raise_for_status()
+                if response.status_code != 429:
+                    response.raise_for_status()
                 raw = bytearray()
                 async for chunk in response.aiter_bytes():
                     if len(raw) + len(chunk) > 32768:
+                        response.raise_for_status()
                         raise ValueError("Response budget")
                     raw.extend(chunk)
+                if response.status_code == 429:
+                    response.extensions["limit_hint"] = limit_hint(raw)
+                    response.raise_for_status()
         result = json.loads(raw)
         usage = result["usage"]
         incoming, outgoing = usage["input_tokens"], usage["output_tokens"]

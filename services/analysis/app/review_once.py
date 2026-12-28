@@ -67,9 +67,9 @@ def main() -> int:
         LLM_MODEL=MODEL,
         LLM_ALLOW_PAID="true",
         DEMO_OPENAI_REVIEW="once",
-        OPENAI_API_KEY=key,
+        OPENAI_API_KEY=key.strip(),
     )
-    runner = DemoSummary(configured())
+    runner = DemoSummary(configured(), interactive=True)
     del os.environ["OPENAI_API_KEY"]
     result = asyncio.run(runner.run(report))
     print("Demo observation", s.asOf, "· WAIT · Trading disabled")
@@ -82,6 +82,8 @@ def main() -> int:
             result.outputTokens,
         )
         return 0
+    if runner.diagnostic:
+        print(runner.diagnostic)
     print("No supported highlight.", result.status, "No automatic retry.")
     return 1
 
