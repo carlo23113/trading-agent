@@ -1,5 +1,5 @@
 // Display-only gold quotes and candles. Attach to one dedicated demo chart.
-#property version "1.00"
+#property version "1.01"
 #property indicator_chart_window
 #property indicator_plots 0
 #property indicator_buffers 0
@@ -83,10 +83,23 @@ string SeriesJson(const ENUM_TIMEFRAMES tf,const long offset)
 
 void OnTimer()
 {
+   // Keep polling through a network outage. Never rebind the original identity.
+   if(!TerminalInfoInteger(TERMINAL_CONNECTED) ||
+      AccountInfoInteger(ACCOUNT_LOGIN)<=0 || AccountInfoString(ACCOUNT_SERVER)=="")
+   {
+      Status("Disconnected. Waiting for the original demo account.");
+      return;
+   }
+   if(AccountInfoInteger(ACCOUNT_LOGIN)!=login || AccountInfoString(ACCOUNT_SERVER)!=server ||
+      AccountInfoInteger(ACCOUNT_TRADE_MODE)!=ACCOUNT_TRADE_MODE_DEMO)
+   {
+      Status("Account changed. Feed stopped. Verify demo account and reattach.");
+      EventKillTimer();
+      return;
+   }
    if(!IsDemo())
    {
-      Status("Disconnected or identity changed. Feed stopped.");
-      EventKillTimer();
+      Status("Waiting for verified demo symbol and connection.");
       return;
    }
    MqlTick tick;

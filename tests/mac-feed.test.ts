@@ -86,3 +86,20 @@ it("binds research to closed candles, corrections and trigger expiry", () => {
   feed.series.M5[0].close = "100.01";
   expect(demoKey(feed)).not.toBe(key);
 });
+it("keeps the timer during a disconnect and stops on changed identity", () => {
+  const timer = readFileSync(
+    "services/mac-feed/GoldDemoFeed.mq5",
+    "utf8",
+  ).split("void OnTimer()")[1];
+  const guard = timer.slice(0, timer.indexOf("MqlTick tick"));
+  expect(guard).toMatch(
+    /!TerminalInfoInteger\(TERMINAL_CONNECTED\)[^{}]*\{[^{}]*return;/,
+  );
+  expect(guard.split("EventKillTimer()")[0]).toContain(
+    "AccountInfoInteger(ACCOUNT_LOGIN)!=login",
+  );
+  expect(guard).toContain("AccountInfoString(ACCOUNT_SERVER)!=server");
+  expect(guard).toContain("!=ACCOUNT_TRADE_MODE_DEMO");
+  expect(guard).toContain("if(!IsDemo())");
+  expect(guard).not.toMatch(/\b(login|server)\s*=[^=]/);
+});
