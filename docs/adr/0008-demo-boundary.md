@@ -1,0 +1,11 @@
+# 0008 Isolated demo execution contract
+
+The macOS development and CI stack continues to run paused PAPER. Its startup refuses bridge credentials. The Windows reader keeps its existing GET-only mTLS entry point. No executable server registers the new private execution factory. No environment switch on the reader starts that factory. There is no signer or start operation in the dashboard, model, analysis service or paper worker.
+
+The offline contract represents a future dedicated USD retail hedging demo terminal with market execution and fill-or-kill orders. Unsupported execution and account types fail closed. The bridge validates the terminal-reported mode, expected login, server, symbol and policy, fresh quote, exact loss and margin estimates and attached protection. Its short, single-use lease is local to an executor instance. Tests inject fake terminals and a test approval. The bridge cannot supply risk approval, identify an operator or create its own account-level reservation.
+
+Commands have a strict bounded schema, request-body HMAC, nonce, session, epoch, expiry and immutable intent identity. Private routing also requires a distinct service bearer. HTTPS detection is a secondary check. A future host must enforce authenticated mTLS with an executor-only root, reject forwarded identity headers and authenticate an operator before any lease. Keep it disconnected until those controls and a dedicated DEMO control plane exist.
+
+The local SQLite journal uses full synchronization and records DISPATCHING before any terminal write. A duplicate gets the committed result. Conflicting commands fail closed. After an interruption, an ambiguous open is never sent again. Reconcile broker orders, deals and positions using the original time window, tickets and position identifier. A missing ticket requires one matching fingerprint and correlation comment. Missing, conflicting or truncated evidence keeps the account blocked. Confirm actual volume and protective levels from the current position. An unresolved remainder, unknown result or missing stop requires review. The initial boundary intentionally latches the entry lock even on an acknowledged order. There is no automatic rearm.
+
+Windows and broker acceptance are pending. See the [offline checklist](../runbooks/demo-bridge.md).

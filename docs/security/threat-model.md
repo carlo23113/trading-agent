@@ -35,3 +35,7 @@ The browser can read a scoped ledger. Only a local process with database access 
 ## Offline replay
 
 Treat the local Git checkout, fixture generator and locked Python environment as trusted inputs. The mock batch receives an isolated environment and no provider credentials. Replay accepts no web uploads or job submissions. Report readers require the fixture token. Run digests and immutable database triggers help detect accidental drift. A privileged database or filesystem owner can still replace evidence. Never load a private broker export or identify a real account in these fixture reports.
+
+## Demo bridge staging
+
+The separate Windows offline package includes no configured connection. Treat settings, the terminal, SQLite journal and any operator or signing material as sensitive. The reader never mounts the executor. HMAC and replay checks do not establish client certificate identity or independent risk approval. Do not host the executor without mTLS enforcement, a dedicated operator-authorized DEMO risk ledger, identity isolation and independent reconciliation. A terminal can switch accounts between calls, so require a dedicated restricted Windows user and no other account sessions. SQLite cannot make broker submission atomic. Recovery preserves ambiguity and blocks further entries. See [Windows offline checks](../runbooks/demo-bridge.md).

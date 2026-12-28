@@ -41,6 +41,7 @@
     "calendar:replay": "node --import tsx scripts/calendar.ts",
     "backtest": "node --import tsx scripts/backtest.ts",
     "backtest:save": "node --import tsx scripts/backtest.ts --save",
+    "bridge:check": "sh scripts/python-service.sh mt5-bridge pytest -q tests",
     "risk:replay": "node --import tsx scripts/risk.ts",
     "risk:stop": "node --import tsx scripts/stop.ts",
     "decision:replay": "sh scripts/python-service.sh analysis python -m app.llm.replay",

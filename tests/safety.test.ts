@@ -24,6 +24,8 @@ it.each([
   { START_PAUSED: undefined },
   { EXECUTION_ADAPTER: "MT5" },
   { MT5_PASSWORD: "forbidden" },
+  { BRIDGE_EXECUTOR_TOKEN: "forbidden" },
+  { BRIDGE_READER_TOKEN: "forbidden" },
   { APP_ENV: "production" },
 ])("refuses %o", (change) =>
   expect(() => validate({ ...env, ...change })).toThrow(),

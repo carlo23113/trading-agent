@@ -34,7 +34,8 @@ export function validate(env: NodeJS.ProcessEnv) {
         "@127.0.0.1:55432/xauusd" ||
     Object.keys(env).some(
       (k) =>
-        /^(MT5_|NUXT_PUBLIC_.*(SECRET|KEY|PASSWORD|TOKEN))/.test(k) && env[k],
+        /^(MT5_|BRIDGE_|NUXT_PUBLIC_.*(SECRET|KEY|PASSWORD|TOKEN))/.test(k) &&
+        env[k],
     )
   )
     throw Error("Only local fixture configuration permitted");

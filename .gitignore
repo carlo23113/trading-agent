@@ -13,3 +13,8 @@ __pycache__/
 *.key
 test-results/
 /reports/backtests/
+/reports/bridge/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite-journal

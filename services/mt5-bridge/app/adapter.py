@@ -2,7 +2,7 @@ from collections.abc import Callable
 from datetime import UTC, datetime
 from decimal import Decimal
 from hashlib import sha256
-from threading import Lock
+from threading import RLock
 from typing import Any, Literal, Protocol
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -63,7 +63,7 @@ class DemoReads:
         self.mt = terminal
         self.expected = expected
         self.clock = clock
-        self.lock = Lock()
+        self.lock = RLock()
 
     def verify(self) -> Any:
         account = self.mt.account_info()

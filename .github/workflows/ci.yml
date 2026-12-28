@@ -39,3 +39,19 @@ jobs:
           format: spdx-json
       - if: always()
         run: docker compose down
+  windows-offline:
+    runs-on: windows-2022
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: services/mt5-bridge
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.10.9"
+      - run: uv sync --locked --python 3.12
+      - run: ./Test-DemoBridge.ps1

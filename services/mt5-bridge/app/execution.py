@@ -1,0 +1,446 @@
+"""Demo-only terminal boundary. Never mounted by the read-only launcher."""
+
+from datetime import UTC, datetime, timedelta
+from decimal import Decimal as D
+import os
+from pathlib import Path
+from secrets import token_hex
+from time import monotonic
+from typing import Any
+
+from .adapter import DemoReads, number
+from .commands import Intent, Policy, authenticate, fingerprint
+from .journal import Journal
+
+# Only definite non-execution retcodes can release an approval without a fill.
+REJECT = {
+    10004,
+    10006,
+    10013,
+    10014,
+    10015,
+    10016,
+    10017,
+    10018,
+    10019,
+    10021,
+    10022,
+    10026,
+    10027,
+    10030,
+    10034,
+    10035,
+}
+
+
+class DemoExecutor:
+    def __init__(self, reader: DemoReads, policy: Policy, path: Path, key: bytes):
+        if len(key) != 32 or not path.is_absolute():
+            raise ValueError("Invalid executor identity")
+        self.reader = reader
+        self.mt: Any = reader.mt
+        self.policy = policy
+        self._key = key
+        self.identity = fingerprint(reader.expected.model_dump())
+        self.journal = Journal(path, self.identity)
+        self.session = token_hex(32)
+        self.until = 0
+        self.since = 0
+        self.deadline = 0.0
+
+    def authorize(self, epoch: int, until: int) -> None:
+        """Called locally only after an independent operator start and flat sync."""
+        with self.reader.lock:
+            now = self.reader.clock()
+            if (
+                not self.journal.enabled()
+                or epoch != self.journal.epoch
+                or not 0 < until - now <= 300000
+            ):
+                raise PermissionError("Invalid lease")
+            self._flat()
+            self.since = now
+            self.until = until
+            self.deadline = monotonic() + (until - now) / 1000
+
+    def halt(self) -> None:
+        with self.reader.lock:
+            self.until = 0
+            self.journal.halt()
+
+    def _account(self) -> Any:
+        a = self.reader.verify()
+        if (
+            type(a.trade_mode) is not int
+            or a.trade_mode != 0
+            or a.currency != "USD"
+            or a.margin_mode != self.mt.ACCOUNT_MARGIN_MODE_RETAIL_HEDGING
+        ):
+            raise PermissionError("Dedicated USD hedging demo required")
+        return a
+
+    def _flat(self) -> Any:
+        a = self._account()
+        t = self.mt.terminal_info()
+        if (
+            not t.trade_allowed
+            or t.tradeapi_disabled
+            or not a.trade_allowed
+            or not a.trade_expert
+            or not 0 < a.leverage <= self.policy.maxLeverage
+            or self.mt.positions_get() != ()
+            or self.mt.orders_get() != ()
+            or D(number(a.margin, False)) != 0
+            or D(number(a.balance)) != D(number(a.equity))
+        ):
+            raise PermissionError("Terminal not ready or unexpected exposure")
+        return a
+
+    def _lease(self, i: Intent) -> None:
+        now = self.reader.clock()
+        if (
+            os.getenv("TRADING_MODE") != "DEMO"
+            or os.getenv("MT5_READ_ONLY") != "false"
+            or any(
+                os.getenv(k) != "false"
+                for k in ("ALLOW_LIVE_TRADING", "LIVE_EXECUTION_COMPILED")
+            )
+            or not self.journal.enabled()
+            or i.stopEpoch != self.journal.epoch
+            or i.session != self.session
+            or not self.since <= i.issuedAt <= now < i.expiresAt <= self.until
+            or monotonic() >= self.deadline
+            or i.policyHash != self.policy.policyHash
+            or i.specVersion != self.policy.specVersion
+            or i.magic != self.policy.magic
+        ):
+            raise PermissionError("Stale or inactive approval")
+
+    def _estimate(self, i: Intent) -> tuple[dict[str, Any], dict[str, str]]:
+        self._lease(i)
+        a = self._flat()
+        p = self.policy
+        mt = self.mt
+        spec = self.reader.read("instruments")
+        info = mt.symbol_info(i.symbol)
+        if (
+            not isinstance(spec, dict)
+            or spec["version"] != p.specVersion
+            or info.currency_margin != "USD"
+            or info.trade_mode != mt.SYMBOL_TRADE_MODE_FULL
+            or info.trade_exemode != mt.SYMBOL_TRADE_EXECUTION_MARKET
+            or "FOK" not in spec["allowedFilling"]
+            # SYMBOL_ORDER_MARKET | SYMBOL_ORDER_SL | SYMBOL_ORDER_TP
+            or info.order_mode & (1 | 16 | 32) != (1 | 16 | 32)
+        ):
+            raise PermissionError("Unsupported instrument or execution mode")
+        tick = mt.symbol_info_tick(i.symbol)
+        bid, ask = D(number(tick.bid)), D(number(tick.ask))
+        step = D(spec["tickSize"])
+        vol = D(i.quantity)
+        sl, tp, lo, hi = map(D, (i.stopLoss, i.takeProfit, i.entryMin, i.entryMax))
+        if (
+            not 0 <= self.reader.clock() - tick.time_msc <= p.maxAgeMs
+            or not 0 <= ask - bid <= step * p.maxSpreadTicks
+            or any(v % step for v in (sl, tp, bid, ask, lo, hi))
+            or not D(spec["volumeMin"])
+            <= vol
+            <= min(D(p.maxLots), D(spec["volumeMax"]))
+            or vol % D(spec["volumeStep"])
+            or any(D(str(float(v))) != v for v in (sl, tp, vol))
+        ):
+            raise PermissionError("Invalid volume or price")
+        buy = i.side == "BUY"
+        direction = 1 if buy else -1
+        entry, exit_price = (ask, bid) if buy else (bid, ask)
+        distance = D(spec["point"]) * max(spec["stopsLevel"], spec["freezeLevel"])
+        slip = step * p.slipTicks
+        worst = entry + direction * slip
+        if (
+            not lo <= entry <= hi
+            or not lo <= worst <= hi
+            or slip % D(spec["point"])
+            or sl - direction * slip <= 0
+            or tp - direction * slip <= 0
+            or min((exit_price - sl) * direction, (tp - exit_price) * direction)
+            <= distance
+            or (ask + slip) * D(spec["contractSize"]) * vol > D(p.maxNotional)
+        ):
+            raise PermissionError("Envelope or protective levels invalid")
+        side = mt.ORDER_TYPE_BUY if buy else mt.ORDER_TYPE_SELL
+        args = (side, i.symbol, float(vol), float(worst))
+        loss = -D(
+            number(mt.order_calc_profit(*args, float(sl - direction * slip)), False)
+        )
+        reward = D(number(mt.order_calc_profit(*args, float(tp - direction * slip))))
+        margin = D(number(mt.order_calc_margin(*args)))
+        costs = D(i.totalCosts)
+        equity = D(number(a.equity))
+        if (
+            loss <= 0
+            or costs < D(p.minRoundTripCosts)
+            or loss + costs > min(D(p.maxLoss), D(i.reservedLoss), equity * D("0.0025"))
+            or reward - costs < 2 * (loss + costs)
+            or margin > D(i.marginLimit)
+            or min(equity, D(number(a.margin_free))) - margin - costs
+            < D(p.minFreeMargin)
+            or (equity - costs) * 100 < margin * D(p.minMarginLevel)
+        ):
+            raise PermissionError("Broker estimate exceeds approval")
+        # Market execution omits the price field. Deviation cannot guarantee a fill cap.
+        req = dict(
+            action=mt.TRADE_ACTION_DEAL,
+            symbol=i.symbol,
+            volume=float(vol),
+            type=side,
+            sl=float(sl),
+            tp=float(tp),
+            deviation=int(slip / D(spec["point"])),
+            magic=p.magic,
+            comment="xau-" + i.intentId[:20],
+            type_time=mt.ORDER_TIME_GTC,
+            type_filling=mt.ORDER_FILLING_FOK,
+        )
+        return req, dict(
+            loss=str(loss + costs),
+            reward=str(reward - costs),
+            margin=str(margin),
+            price=str(entry),
+            equity=str(equity),
+        )
+
+    def handle(self, raw: bytes, signature: str, route: str) -> dict[str, Any]:
+        with self.reader.lock:
+            cmd = authenticate(raw, signature, self._key, self.reader.clock())
+            i = cmd.intent
+            if (
+                route != cmd.action
+                or i.identityHash != self.identity
+                or i.symbol != self.reader.expected.symbol
+            ):
+                raise PermissionError("Wrong scope")
+            self.journal.consume(cmd)
+            previous = self.journal.lookup(i)
+            if route == "reconcile":
+                if previous is None:
+                    raise PermissionError("Missing journal")
+                return self._reconcile(i, previous)
+            if previous is not None:
+                return previous
+            try:
+                req, estimate = self._estimate(i)
+                check = self.mt.order_check(req)
+                self._account()
+                self._lease(i)
+                if check is None or type(check.retcode) is not int:
+                    raise PermissionError("Check unavailable")
+                if check.retcode != 0:
+                    rejected = {
+                        "state": "REJECTED",
+                        "stage": "CHECK",
+                        "retcode": check.retcode,
+                    }
+                    if route == "preflight":
+                        return rejected
+                    return self.journal.record(i, rejected, self.reader.clock(), True)
+                if self._estimate(i) != (req, estimate):
+                    raise PermissionError("Market moved during check")
+                if route == "preflight":
+                    return {"state": "CHECKED", "estimate": estimate}
+            except Exception:
+                self.halt()
+                raise
+            started = self.reader.clock()
+            result: dict[str, Any] = {
+                "state": "DISPATCHING",
+                "started": started,
+                "estimate": estimate,
+            }
+            self.journal.record(i, result, started, True)
+            try:
+                self._lease(i)
+                if self._estimate(i) != (req, estimate):
+                    raise PermissionError("Changed after journal commit")
+                self._account()
+                self._lease(i)
+            except Exception:
+                self.halt()
+                return self.journal.record(
+                    i,
+                    {**result, "state": "REJECTED", "stage": "GUARD"},
+                    self.reader.clock(),
+                )
+            # A local start is single-use even if the reply or journal update fails.
+            self.until = 0
+            result["state"] = "UNKNOWN"
+            try:
+                reply = self.mt.order_send(req)
+                self._account()
+                if reply is not None:
+                    code = int(reply.retcode)
+                    result.update(
+                        retcode=code,
+                        order=int(reply.order),
+                        deal=int(reply.deal),
+                        reportedVolume=number(reply.volume, False),
+                        reportedPrice=number(reply.price, False),
+                    )
+                    if code in REJECT and not reply.order and not reply.deal:
+                        self._flat()
+                        result["state"] = "REJECTED"
+                    elif code in (10008, 10009, 10010) and reply.order:
+                        result["state"] = "PENDING"
+            except Exception:
+                result["state"] = "UNKNOWN"
+            # Persist tickets before history lookups. A crash cannot trigger a resend.
+            result = self.journal.record(i, result, self.reader.clock())
+            if result["state"] == "PENDING":
+                return self._reconcile(i, result)
+            return result
+
+    def _reconcile(self, i: Intent, prior: dict[str, Any]) -> dict[str, Any]:
+        if prior["state"] in ("REJECTED", "CANCELLED", "CLOSED"):
+            return prior
+        try:
+            self._account()
+            result = self._evidence(i, prior)
+            self._account()
+        except Exception:
+            result = {**prior, "state": "UNKNOWN"}
+        return self.journal.record(i, result, self.reader.clock())
+
+    def _evidence(self, i: Intent, prior: dict[str, Any]) -> dict[str, Any]:
+        mt = self.mt
+        start = datetime.fromtimestamp(prior["started"] / 1000, UTC) - timedelta(
+            seconds=3
+        )
+        end = datetime.fromtimestamp(self.reader.clock() / 1000, UTC) + timedelta(
+            seconds=1
+        )
+        orders = mt.history_orders_get(start, end)
+        deals = mt.history_deals_get(start, end)
+        positions = mt.positions_get()
+        active = mt.orders_get()
+        if any(v is None for v in (orders, deals, positions, active)):
+            raise ValueError("Incomplete reconciliation")
+        ticket = prior.get("order")
+        side = mt.ORDER_TYPE_BUY if i.side == "BUY" else mt.ORDER_TYPE_SELL
+        matches = [
+            o
+            for o in (*orders, *active)
+            if o.symbol == i.symbol
+            and o.magic == i.magic
+            and o.type == side
+            and D(number(o.volume_initial)) == D(i.quantity)
+            and prior["started"] - 3000 <= o.time_setup_msc <= i.expiresAt + 3000
+            and (
+                o.ticket == ticket if ticket else o.comment == "xau-" + i.intentId[:20]
+            )
+        ]
+        if len(matches) != 1:
+            raise ValueError("No unique broker order")
+        order = matches[0]
+        result = {
+            **prior,
+            "order": order.ticket,
+            "orderState": order.state,
+            "brokerAt": order.time_setup_msc,
+        }
+        entries = [d for d in deals if d.order == order.ticket]
+        if prior.get("deal") and not any(d.ticket == prior["deal"] for d in entries):
+            raise ValueError("Reported deal not confirmed")
+        if not entries:
+            if prior.get("filled") or prior.get("retcode") in (10009, 10010):
+                raise ValueError("Fill history not confirmed")
+            if not active and not positions:
+                if order.state == mt.ORDER_STATE_REJECTED:
+                    return {**result, "state": "REJECTED"}
+                if order.state in (
+                    mt.ORDER_STATE_EXPIRED,
+                    mt.ORDER_STATE_CANCELED,
+                ) and D(number(order.volume_current, False)) == D(i.quantity):
+                    return {**result, "state": "CANCELLED"}
+            return {**result, "state": "PENDING" if order in active else "UNKNOWN"}
+        pid = entries[0].position_id
+        if not pid or any(
+            d.position_id != pid
+            or d.symbol != i.symbol
+            or d.magic != i.magic
+            or d.entry != mt.DEAL_ENTRY_IN
+            or d.type != side
+            for d in entries
+        ):
+            raise ValueError("Unrelated deals")
+        history = mt.history_deals_get(position=pid)
+        related = [d for d in history if d.position_id == pid]
+        if len({d.ticket for d in entries}) != len(entries) or len(
+            {d.ticket for d in related}
+        ) != len(related):
+            raise ValueError("Duplicate deal observations")
+        if {d.ticket for d in entries} != {
+            d.ticket for d in related if d.entry == mt.DEAL_ENTRY_IN
+        } or any(
+            d.symbol != i.symbol
+            or d.entry not in (mt.DEAL_ENTRY_IN, mt.DEAL_ENTRY_OUT)
+            or (d.entry == mt.DEAL_ENTRY_OUT and d.type == side)
+            for d in related
+        ):
+            raise ValueError("Position history mismatch")
+        fills = sum((D(number(d.volume)) for d in entries), D(0))
+        exits = sum(
+            (D(number(d.volume)) for d in related if d.entry == mt.DEAL_ENTRY_OUT), D(0)
+        )
+        result.update(
+            positionId=pid,
+            filled=str(fills),
+            remaining=str(fills - exits),
+            deals=[
+                dict(
+                    ticket=d.ticket,
+                    order=d.order,
+                    at=d.time_msc,
+                    entry=d.entry,
+                    volume=number(d.volume),
+                    price=number(d.price),
+                    commission=number(d.commission, False),
+                    fee=number(d.fee, False),
+                    swap=number(d.swap, False),
+                    profit=number(d.profit, False),
+                )
+                for d in related
+            ],
+        )
+        if (
+            fills > D(i.quantity)
+            or exits > fills
+            or any(
+                not D(i.entryMin) <= D(number(d.price)) <= D(i.entryMax)
+                for d in entries
+            )
+        ):
+            return {**result, "state": "CONFLICT"}
+        if not positions and fills == exits and not active:
+            return {**result, "state": "CLOSED"}
+        if len(positions) != 1 or any(o.ticket != order.ticket for o in active):
+            return {**result, "state": "CONFLICT"}
+        pos = positions[0]
+        if (
+            pos.identifier != pid
+            or pos.symbol != i.symbol
+            or pos.magic != i.magic
+            or pos.type != side
+            or D(number(pos.volume)) != fills - exits
+        ):
+            return {**result, "state": "CONFLICT"}
+        protected = D(number(pos.sl, False)) == D(i.stopLoss) and D(
+            number(pos.tp, False)
+        ) == D(i.takeProfit)
+        result.update(
+            positionTicket=pos.ticket,
+            protected=protected,
+            observedSL=number(pos.sl, False),
+            observedTP=number(pos.tp, False),
+            remainderPending=bool(active),
+        )
+        state = "FILLED" if fills == D(i.quantity) and not active else "PARTIAL"
+        return {**result, "state": state if protected else "UNPROTECTED"}
