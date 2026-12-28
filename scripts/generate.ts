@@ -1,4 +1,4 @@
-import { DemoChart } from "../packages/contracts/mac-feed";
+import { DemoChart, DemoResearch } from "../packages/contracts/mac-feed";
 import { Summary, Trades } from "../packages/contracts/backtests";
 import { RiskStatus } from "../packages/contracts/risk";
 import { DecisionPage } from "../packages/contracts/decisions";
@@ -39,7 +39,12 @@ save("openapi", {
         security: [{ reader: [] }],
         responses: {
           200: response(
-            z.toJSONSchema(z.strictObject({ feed: DemoChart.nullable() })),
+            z.toJSONSchema(
+              z.strictObject({
+                feed: DemoChart.nullable(),
+                research: DemoResearch.nullable().optional(),
+              }),
+            ),
           ),
         },
       },

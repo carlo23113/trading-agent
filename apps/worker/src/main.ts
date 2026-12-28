@@ -1,3 +1,4 @@
+import { watchDemo } from "./demo";
 import { evaluateReplay } from "./research";
 import "reflect-metadata";
 import { Module } from "@nestjs/common";
@@ -31,6 +32,7 @@ async function main() {
     }
   };
   void run();
+  watchDemo();
   const heartbeat = () =>
     console.info(
       JSON.stringify({ service: "worker", ...status, jobs: pending ? 1 : 0 }),

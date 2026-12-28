@@ -27,7 +27,21 @@ export function projection(view: View) {
 }
 
 export function verifyReport(view: View, input: unknown): Report {
-  const request = projection(view);
+  return verifyEvidence(view, input, projection(view).spec);
+}
+
+export function verifyEvidence(
+  view: {
+    snapshot: Pick<View["snapshot"], "id" | "asOf" | "bars">;
+    series: Record<
+      keyof View["series"],
+      Array<{ availableAt: string; closeAt: string; close: string }>
+    >;
+    spec: { tickSize: string };
+  },
+  input: unknown,
+  spec: unknown,
+): Report {
   const report = Analysis.parse(input);
   const {
     snapshotId,
@@ -83,7 +97,7 @@ export function verifyReport(view: View, input: unknown): Report {
       report.strategyVersion,
       p,
       evidence,
-      request.spec,
+      spec,
       [c.side, c.entryMin, c.entryMax, c.stopLoss, c.takeProfit, c.expiresAt],
     ]);
     if (

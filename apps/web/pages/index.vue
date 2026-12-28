@@ -120,12 +120,14 @@ const { data } = await useAsyncData("probes", async () => {
 
 type Payload =
   paths["/api/v1/market/demo-chart"]["get"]["responses"][200]["content"]["application/json"];
+const research = shallowRef<Payload["research"]>(null);
 const demo = shallowRef<Payload["feed"]>(null);
 const preferReplay = ref(false);
 const fresh = ref(false);
 const showingDemo = computed(() => !!demo.value && !preferReplay.value);
 let timer: ReturnType<typeof setTimeout> | undefined;
 let expiry: ReturnType<typeof setTimeout> | undefined;
+let setupExpiry: ReturnType<typeof setTimeout> | undefined;
 let disposed = false;
 async function poll() {
   const response = await $fetch<Payload>("/api/demo-chart", {
@@ -138,6 +140,7 @@ async function poll() {
   const next = response?.feed;
   const age = next ? Date.now() - next.timeMs : Infinity;
   clearTimeout(expiry);
+  clearTimeout(setupExpiry);
   if (
     next?.source === "DEMO_BROKER" &&
     next.mode === "DEMO" &&
@@ -146,6 +149,16 @@ async function poll() {
     next.timeMs >= (demo.value?.timeMs ?? 0)
   ) {
     demo.value = next;
+    research.value = response?.research ?? null;
+    const setup = research.value?.analysis.candidates[0];
+    if (setup) {
+      const remaining = Date.parse(setup.expiresAt) - Date.now();
+      if (remaining <= 0) research.value = null;
+      else
+        setupExpiry = setTimeout(() => {
+          research.value = null;
+        }, remaining);
+    }
     fresh.value = true;
     expiry = setTimeout(() => {
       fresh.value = false;
@@ -160,6 +173,7 @@ onBeforeUnmount(() => {
   disposed = true;
   clearTimeout(timer);
   clearTimeout(expiry);
+  clearTimeout(setupExpiry);
 });
 </script>
 <template>
@@ -219,9 +233,23 @@ onBeforeUnmount(() => {
         :key="demo.symbol"
       />
       <p>
-        Demo data only · No strategy evaluations or execution · Historical times
-        use the current broker UTC offset.
+        Demo data only · Execution disabled · Historical times use the current
+        broker UTC offset.
       </p>
+      <template v-if="fresh && research">
+        <h2>Mock AI review · {{ research.review.action }}</h2>
+        <p>
+          H1 trend {{ research.review.h1 }} · H4 trend
+          {{ research.review.h4 }} · Closed candles only
+        </p>
+        <p>
+          Verified calendar unavailable. Research uses display precision as an
+          estimated tick size. History gaps across timeframes ·
+          {{ research.gaps }}
+        </p>
+        <StrategyEvidence :report="research.analysis" demo />
+      </template>
+      <p v-else-if="fresh">Waiting for verified closed-candle analysis.</p>
     </article>
     <template v-else>
       <article v-if="data?.replay">

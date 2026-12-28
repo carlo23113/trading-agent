@@ -1,6 +1,6 @@
 import { z } from "zod";
 import Decimal from "decimal.js";
-import { intervals } from "./index";
+import { Analysis, intervals } from "./index";
 
 const price = z
   .string()
@@ -86,3 +86,17 @@ export function parseFeed(input: unknown, now: number): Feed {
   );
   return DemoChart.parse({ ...info, series: frames });
 }
+
+const bias = z.enum(["UP", "DOWN", "MIXED", "UNKNOWN"]);
+export const DemoResearch = z.strictObject({
+  analysis: Analysis,
+  gaps: z.int().nonnegative(),
+  review: z.strictObject({
+    provider: z.literal("MOCK"),
+    modelId: z.literal("mock-technical-v1"),
+    action: z.literal("WAIT"),
+    reason: z.literal("CALENDAR_UNAVAILABLE"),
+    h1: bias,
+    h4: bias,
+  }),
+});

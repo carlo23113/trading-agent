@@ -72,3 +72,17 @@ it("indicator has no trading, network, DLL or account export interface", () => {
   );
   expect(code).toContain("ACCOUNT_TRADE_MODE_DEMO");
 });
+
+import { demoInput, demoKey } from "../packages/storage/demo";
+it("binds research to closed candles, corrections and trigger expiry", () => {
+  const feed = parseFeed(sample(), now);
+  const key = demoKey(feed);
+  expect(demoInput(feed).series.M5).toHaveLength(1);
+  feed.series.M5[1].close = "100.01";
+  expect(demoKey(feed)).toBe(key);
+  feed.timeMs += 60000;
+  expect(demoKey(feed)).not.toBe(key);
+  feed.timeMs = now;
+  feed.series.M5[0].close = "100.01";
+  expect(demoKey(feed)).not.toBe(key);
+});

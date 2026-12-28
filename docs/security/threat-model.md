@@ -43,3 +43,5 @@ The separate Windows offline package includes no configured connection. Treat se
 ## Local Mac demo chart
 
 The indicator reads terminal identity locally to stop on a demo account switch. Its fixed local export contains quotes, time metadata, symbol and candles only. The API rejects unknown fields, invalid prices, unexpected symbols, stale timestamps, oversized files and final-path symlinks. The same-user file is not authenticated broker evidence. Anyone with local write access could fabricate a display. Never use it to approve an order. A loopback-only same-origin dashboard relay serves this price-only data and keeps the internal bearer server-side. No broker credentials, account balances or tickets flow to the browser.
+
+A local writer can also influence demo technical indicators. The worker submits only closed bars to authenticated local analysis. A separate append-only table isolates the observations from paper and broker workflows. The mock review has no tools or external provider and can only return WAIT. Evidence hashes bind the results to the displayed history without authenticating the original file.

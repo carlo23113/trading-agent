@@ -7,6 +7,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
+from .demo import DemoSnapshot, research
 from .llm.decision import decide
 from .llm.provider import configured
 from .llm.tools import Context
@@ -49,6 +50,7 @@ def ready() -> dict[str, bool]:
     return {"ready": True}
 
 
+@app.post("/internal/v1/demo-research")
 @app.post("/internal/v1/decide")
 @app.post("/internal/v1/analyze")
 async def evaluate(request: Request) -> JSONResponse:
@@ -79,6 +81,9 @@ async def evaluate(request: Request) -> JSONResponse:
             return reject(413, "Snapshot exceeds 256 KiB")
         data.extend(chunk)
     try:
+        if request.url.path == "/internal/v1/demo-research":
+            report = research(DemoSnapshot.model_validate_json(data))
+            return JSONResponse(report.model_dump(mode="json"))
         if request.url.path == "/internal/v1/decide":
             ctx = Context.model_validate_json(data)
             if ctx.runId != digest(ctx.model_dump(mode="json", exclude={"runId"})):

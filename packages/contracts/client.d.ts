@@ -55,6 +55,97 @@ export interface paths {
                                     }[];
                                 };
                             } | null;
+                            research?: {
+                                analysis: {
+                                    snapshotId: string;
+                                    /** Format: date-time */
+                                    asOf: string;
+                                    /** @constant */
+                                    strategyId: "trend_pullback_v1";
+                                    /** @constant */
+                                    strategyVersion: "1.0.0";
+                                    /** @constant */
+                                    featureVersion: "1.0.0";
+                                    parameters: {
+                                        /** @constant */
+                                        enabled: true;
+                                        /** @constant */
+                                        emaBars: 20;
+                                        /** @constant */
+                                        atrBars: 14;
+                                        /** @constant */
+                                        left: 2;
+                                        /** @constant */
+                                        right: 2;
+                                        /** @constant */
+                                        zoneTicks: 5;
+                                        /** @constant */
+                                        breakTicks: 1;
+                                        /** @constant */
+                                        stopAtrPct: 25;
+                                        /** @constant */
+                                        entryTicks: 2;
+                                        /** @constant */
+                                        rewardR: 2;
+                                        /** @constant */
+                                        ttlSeconds: 60;
+                                        /** @constant */
+                                        session: "Either";
+                                    };
+                                    evidence: {
+                                        /** @enum {string} */
+                                        id: "H1_EMA" | "H1_SLOPE" | "H4_EMA" | "H4_SLOPE" | "M15_PRIOR_EMA" | "M15_PULLBACK" | "M5_BODY" | "M5_ATR" | "M5_SWING_LOW" | "M5_SWING_HIGH";
+                                        /** @enum {string} */
+                                        timeframe: "M5" | "M15" | "H1" | "H4";
+                                        value: string | ("TOUCH" | "MISS");
+                                        /** Format: date-time */
+                                        availableAt: string;
+                                        barId: string;
+                                        /** @constant */
+                                        version: "1.0.0";
+                                    }[];
+                                    /** @enum {string} */
+                                    reason: "WARMUP" | "SESSION_CLOSED" | "BIAS_CONFLICT" | "NO_PULLBACK" | "NO_TRIGGER" | "NO_SWING" | "SWING_BREAK" | "EXPIRED" | "INVALID_GEOMETRY" | "SETUP";
+                                    candidates: {
+                                        /** @enum {string} */
+                                        side: "BUY" | "SELL";
+                                        entryMin: string;
+                                        entryMax: string;
+                                        stopLoss: string;
+                                        takeProfit: string;
+                                        candidateId: string;
+                                        snapshotId: string;
+                                        strategyId: string;
+                                        strategyVersion: string;
+                                        /** @constant */
+                                        symbol: "XAUUSD";
+                                        /** @constant */
+                                        entryType: "MARKET";
+                                        /** Format: date-time */
+                                        expiresAt: string;
+                                        evidenceIds: string[];
+                                        invalidationCode: string;
+                                        regime: string;
+                                    }[];
+                                    /** @constant */
+                                    entryEligible: false;
+                                };
+                                gaps: number;
+                                review: {
+                                    /** @constant */
+                                    provider: "MOCK";
+                                    /** @constant */
+                                    modelId: "mock-technical-v1";
+                                    /** @constant */
+                                    action: "WAIT";
+                                    /** @constant */
+                                    reason: "CALENDAR_UNAVAILABLE";
+                                    /** @enum {string} */
+                                    h1: "UP" | "DOWN" | "MIXED" | "UNKNOWN";
+                                    /** @enum {string} */
+                                    h4: "UP" | "DOWN" | "MIXED" | "UNKNOWN";
+                                };
+                            } | null;
                         };
                     };
                 };

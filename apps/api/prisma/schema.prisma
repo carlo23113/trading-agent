@@ -383,3 +383,14 @@ model BacktestTrade {
   @@unique([runId, trial, ticket])
   @@map("backtest_trades")
 }
+
+model DemoResearch {
+  seriesKey  String   @id @map("series_key")
+  snapshotId String   @unique @map("snapshot_id")
+  request    Json
+  result     Json
+  resultHash String   @map("result_hash")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@map("demo_research")
+}

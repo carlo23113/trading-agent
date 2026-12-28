@@ -3,7 +3,7 @@ import type { paths } from "../../../packages/contracts/client";
 type View =
   paths["/api/v1/market/snapshot/latest"]["get"]["responses"][200]["content"]["application/json"];
 type Report = NonNullable<View["analysis"]>;
-const props = defineProps<{ report: Report }>();
+const props = defineProps<{ report: Report; demo?: boolean }>();
 const candidate = computed(() => props.report.candidates[0]);
 const reasons: Record<Report["reason"], string> = {
   BIAS_CONFLICT: "H1 and H4 do not confirm the same trend.",
@@ -16,7 +16,7 @@ const reasons: Record<Report["reason"], string> = {
   EXPIRED: "The trigger expired before evaluation.",
   INVALID_GEOMETRY: "Price levels failed the tick or distance checks.",
   SETUP:
-    "Historical setup only. Entry remains disabled pending all safety checks.",
+    "Research setup only. Entry remains disabled pending all safety checks.",
 };
 const labels: Record<Report["evidence"][number]["id"], string> = {
   H1_EMA: "H1 · EMA 20",
@@ -41,7 +41,10 @@ function value(id: string, v: string) {
   <article aria-label="Strategy evidence">
     <div class="meta">
       <small>STRATEGY RESEARCH</small
-      ><span>v{{ report.strategyVersion }} · Simulated</span>
+      ><span
+        >v{{ report.strategyVersion }} ·
+        {{ demo ? "MT5 demo" : "Simulated" }}</span
+      >
     </div>
     <h2>Trend pullback</h2>
     <div class="reason">
@@ -63,7 +66,7 @@ function value(id: string, v: string) {
         >
       </li>
     </ul>
-    <div v-if="candidate" class="levels">
+    <div v-if="candidate && !demo" class="levels">
       <p>
         Entry {{ candidate.entryMin }} – {{ candidate.entryMax }} · Stop
         {{ candidate.stopLoss }} · Target {{ candidate.takeProfit }}
