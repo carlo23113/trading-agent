@@ -25,6 +25,7 @@ export function demoInput(
     brokerSymbol: feed.symbol,
     tickSize: feed.digits ? "0." + "0".repeat(feed.digits - 1) + "1" : "1",
     basis: "DISPLAY_PRECISION",
+    contextVersion: 2,
   };
   const body = {
     mode: feed.mode,
@@ -43,7 +44,7 @@ export function demoKey(feed: Feed) {
   if (!last) throw Error("Missing closed M5 bar");
   const expired = feed.timeMs >= Date.parse(last.closeAt) + 60000;
   return digest([
-    "demo-v1",
+    "demo-v2",
     feed.mode,
     feed.source,
     feed.symbol,
@@ -61,6 +62,18 @@ export function validateDemo(
 ) {
   const result = DemoResearch.parse(raw);
   const { series, spec, snapshotId: id, asOf } = input;
+  const calendar = result.schedule;
+  if (
+    calendar &&
+    (Date.parse(calendar.observedAt) > Date.parse(asOf) ||
+      digest(calendar.events) !== calendar.payloadHash ||
+      calendar.events.some(
+        (e) =>
+          Date.parse(e.scheduledAt) - Date.parse(e.start) !== 1800000 ||
+          Date.parse(e.end) - Date.parse(e.scheduledAt) !== 1800000,
+      ))
+  )
+    throw Error("Invalid schedule evidence");
   const bars = frames((tf) => series[tf].map(digest));
   verifyEvidence(
     { series, spec, snapshot: { id, asOf, bars } },

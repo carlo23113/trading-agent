@@ -24,3 +24,11 @@ The last candle is forming. The display uses the current broker UTC offset for a
 Apply `pnpm db:migrate:dev` and restart `npm run dev` after upgrading. The existing indicator needs no changes. The worker sends up to 48 closed candles per timeframe to local Python. Look below the chart for the mock trend review and trend pullback evidence. The review always waits because the demo feed lacks a verified economic calendar. Display precision approximates tick size. Session gaps are counted and never filled.
 
 The strategy evaluates at observation time. An M5 trigger expires 60 seconds after close. Research updates on corrections, new bars and trigger expiry. A stale quote hides the review. If the panel stays pending, check the worker, migration and analysis service and confirm all four timeframes have a recently closed bar. Removing the indicator stops updates. Previously recorded closed bars and results remain in the local database.
+
+## Demo context version 2
+
+Restart the development stack after updating. Keep the existing indicator attached. The worker stores a new observation on the next fresh export. Older reports retain their original schema and identity.
+
+The USD panel uses four selected dates from the [official January 2027 BLS list](https://www.bls.gov/schedule/2027/01_sched_list.htm). The review timestamp, source, revision and normalized event hash travel with the report. The panel switches between PHT and UTC. Each window spans 30 minutes before and after the scheduled release. Coverage is always partial. A past window says nothing about publication. The snapshot does not refresh itself or contain actuals, previous values or forecasts. Keep older vintages intact when adding a reviewed revision and bump the context version. Never use this panel to clear a blackout.
+
+The local M5 model groups the previous 24–47 consecutive closed high–low ranges into two clusters. It compares the last closed range with those centers. HIGHER and LOWER describe range size only. A gap resets the sample. Flat history, tiny clusters and insufficient data return UNAVAILABLE. No external inference or model credentials are required. The separate mock decision remains WAIT.

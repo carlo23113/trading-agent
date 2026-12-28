@@ -7,6 +7,7 @@ from pydantic import Field, model_validator
 
 from .models import WIDTH, Analysis, Frozen, Hash, Price, TF, Utc, digest, moment
 from .strategies import analyze
+from .demo_context import Regime, Schedule, classify, schedule
 
 
 class DemoBar(Frozen):
@@ -36,6 +37,7 @@ class Series(Frozen):
 
 
 class DisplaySpec(Frozen):
+    contextVersion: Literal[2]
     brokerSymbol: Literal["XAUUSD", "XAUUSD.demo", "XAUUSDm", "GOLD"]
     tickSize: Annotated[str, Field(pattern=r"^(1|0\.0{0,7}1)$")]
     basis: Literal["DISPLAY_PRECISION"]
@@ -94,6 +96,8 @@ class Research(Frozen):
     analysis: Analysis
     gaps: int
     review: MockReview
+    regime: Regime
+    schedule: Schedule | None
 
 
 def research(snapshot: DemoSnapshot) -> Research:
@@ -122,7 +126,13 @@ def research(snapshot: DemoSnapshot) -> Research:
         for rows in (s.M5, s.M15, s.H1, s.H4)
         for a, b in zip(rows, rows[1:])
     )
+    start = 0
+    for i in range(1, len(s.M5)):
+        if s.M5[i - 1].closeAt != s.M5[i].openAt:
+            start = i
     return Research(
+        schedule=schedule(snapshot.asOf),
+        regime=classify(tuple(Decimal(b.high) - Decimal(b.low) for b in s.M5[start:])),
         analysis=report,
         gaps=gaps,
         review=MockReview(h1=bias("H1", s.H1), h4=bias("H4", s.H4)),

@@ -34,7 +34,12 @@ def sample():
         offset=0,
         asOf=stamp(now),
         series=series,
-        spec=dict(brokerSymbol="XAUUSDm", tickSize="0.001", basis="DISPLAY_PRECISION"),
+        spec=dict(
+            contextVersion=2,
+            brokerSymbol="XAUUSDm",
+            tickSize="0.001",
+            basis="DISPLAY_PRECISION",
+        ),
     )
 
 
@@ -74,3 +79,30 @@ def test_invalid_demo(monkeypatch, error):
     if error == "overlap":
         bars[-2] = bars[-1]
     assert post(monkeypatch, body).status_code == 422
+
+
+def test_local_regime():
+    from decimal import Decimal as D
+    from app.demo_context import classify
+
+    history = (D("1"), D("3")) * 12
+    a = classify(history + (D("1"),))
+    b = classify(history + (D("100"),))
+    assert a.centers == b.centers == ("1.00000000", "3.00000000")
+    assert a.state == "LOWER" and b.state == "HIGHER"
+    assert classify(history).state == "UNAVAILABLE"
+    assert classify((D("1"),) * 48).state == "UNAVAILABLE"
+
+
+def test_schedule_cutoff_and_dst():
+    from app.demo_context import schedule, release
+
+    assert schedule("2026-12-28T12:24:15Z") is None
+    vintage = schedule("2026-12-28T12:24:16Z")
+    assert vintage and vintage.coverage == "PARTIAL"
+    assert vintage.events[2].scheduledAt == "2027-01-13T13:30:00Z"
+    assert vintage.events[2].end == "2027-01-13T14:00:00Z"
+    assert (
+        release("CPI", "2026-06", "2026-07-01 08:30").scheduledAt
+        == "2026-07-01T12:30:00Z"
+    )

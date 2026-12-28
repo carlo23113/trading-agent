@@ -89,6 +89,9 @@ test("moves from historical replay to read-only demo data and labels feed loss",
     page.getByRole("article", { name: "Decision journal" }),
   ).toHaveCount(0);
   await expect(page.getByText("Mock AI review · WAIT")).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: "Local market model" }),
+  ).toBeVisible();
   await expect(page.getByRole("list").getByText("M5 · ATR 14")).toBeVisible();
   await page.getByRole("button", { name: "H1", exact: true }).click();
   online = false;

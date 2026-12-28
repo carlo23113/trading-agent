@@ -90,6 +90,38 @@ export function parseFeed(input: unknown, now: number): Feed {
 const bias = z.enum(["UP", "DOWN", "MIXED", "UNKNOWN"]);
 export const DemoResearch = z.strictObject({
   analysis: Analysis,
+  regime: z.strictObject({
+    modelId: z.literal("m5-range-kmeans-v1"),
+    state: z.enum(["LOWER", "HIGHER", "UNAVAILABLE"]),
+    samples: z.int().min(0).max(47),
+    centers: z
+      .array(z.string().regex(/^\d{1,12}\.\d{8}$/))
+      .length(2)
+      .nullable(),
+  }),
+  schedule: z
+    .strictObject({
+      provider: z.literal("BLS"),
+      coverage: z.literal("PARTIAL"),
+      sourceUrl: z.literal(
+        "https://www.bls.gov/schedule/2027/01_sched_list.htm",
+      ),
+      observedAt: z.iso.datetime(),
+      revision: z.literal(1),
+      payloadHash: z.string().regex(/^[a-f0-9]{64}$/),
+      events: z
+        .array(
+          z.strictObject({
+            event: z.enum(["JOLTS", "EMPLOYMENT", "CPI", "PPI"]),
+            period: z.string().regex(/^\d{4}-\d{2}$/),
+            scheduledAt: z.iso.datetime(),
+            start: z.iso.datetime(),
+            end: z.iso.datetime(),
+          }),
+        )
+        .length(4),
+    })
+    .nullable(),
   gaps: z.int().nonnegative(),
   review: z.strictObject({
     provider: z.literal("MOCK"),

@@ -121,6 +121,14 @@ const { data } = await useAsyncData("probes", async () => {
 type Payload =
   paths["/api/v1/market/demo-chart"]["get"]["responses"][200]["content"]["application/json"];
 const research = shallowRef<Payload["research"]>(null);
+const scheduleZone = ref("Asia/Manila");
+function releaseTime(value: string) {
+  return new Intl.DateTimeFormat("en-GB", {
+    timeZone: scheduleZone.value,
+    dateStyle: "medium",
+    timeStyle: "short",
+  }).format(new Date(value));
+}
 const demo = shallowRef<Payload["feed"]>(null);
 const preferReplay = ref(false);
 const fresh = ref(false);
@@ -237,14 +245,73 @@ onBeforeUnmount(() => {
         broker UTC offset.
       </p>
       <template v-if="fresh && research">
+        <section v-if="research.schedule" aria-label="BLS schedule">
+          <h2>USD releases · Partial schedule</h2>
+          <p>
+            <a
+              :href="research.schedule.sourceUrl"
+              target="_blank"
+              rel="noopener noreferrer"
+              >BLS January 2027</a
+            >
+            · Snapshot {{ releaseTime(research.schedule.observedAt) }} ·
+            Revision {{ research.schedule.revision }}
+          </p>
+          <button
+            type="button"
+            @click="
+              scheduleZone = scheduleZone === 'UTC' ? 'Asia/Manila' : 'UTC'
+            "
+          >
+            {{ scheduleZone === "UTC" ? "UTC" : "PHT" }} ↔
+          </button>
+          <p v-for="event in research.schedule.events" :key="event.event">
+            <strong
+              >{{ event.event }} · {{ releaseTime(event.scheduledAt) }}</strong
+            >
+            · Period {{ event.period }} <br />Blackout
+            {{ releaseTime(event.start) }} – {{ releaseTime(event.end) }}
+            <strong
+              v-if="
+                demo.timeMs >= Date.parse(event.start) &&
+                demo.timeMs < Date.parse(event.end)
+              "
+            >
+              · Active</strong
+            >
+            <span v-else-if="demo.timeMs >= Date.parse(event.end)">
+              · Past window</span
+            >
+          </p>
+          <p>
+            Schedule only. No live updates, forecasts or actuals. Entries remain
+            blocked.
+          </p>
+        </section>
+        <section v-if="research.regime" aria-label="Local market model">
+          <h2>M5 candle range · {{ research.regime.state }}</h2>
+          <p>
+            Local k-means · {{ research.regime.samples }} prior closed candles
+          </p>
+          <p v-if="research.regime.centers">
+            The latest high–low range is closer to the
+            {{ research.regime.state.toLowerCase() }} of two typical ranges ({{
+              research.regime.centers.join(" / ")
+            }}
+            USD). This describes past movement only.
+          </p>
+          <p v-else>
+            Waiting for enough consecutive candles with distinct ranges.
+          </p>
+        </section>
         <h2>Mock AI review · {{ research.review.action }}</h2>
         <p>
           H1 trend {{ research.review.h1 }} · H4 trend
           {{ research.review.h4 }} · Closed candles only
         </p>
         <p>
-          Verified calendar unavailable. Research uses display precision as an
-          estimated tick size. History gaps across timeframes ·
+          Full calendar coverage unavailable. Research uses display precision as
+          an estimated tick size. History gaps across timeframes ·
           {{ research.gaps }}
         </p>
         <StrategyEvidence :report="research.analysis" demo />

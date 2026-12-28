@@ -130,6 +130,38 @@ export interface paths {
                                     /** @constant */
                                     entryEligible: false;
                                 };
+                                regime: {
+                                    /** @constant */
+                                    modelId: "m5-range-kmeans-v1";
+                                    /** @enum {string} */
+                                    state: "LOWER" | "HIGHER" | "UNAVAILABLE";
+                                    samples: number;
+                                    centers: string[] | null;
+                                };
+                                schedule: {
+                                    /** @constant */
+                                    provider: "BLS";
+                                    /** @constant */
+                                    coverage: "PARTIAL";
+                                    /** @constant */
+                                    sourceUrl: "https://www.bls.gov/schedule/2027/01_sched_list.htm";
+                                    /** Format: date-time */
+                                    observedAt: string;
+                                    /** @constant */
+                                    revision: 1;
+                                    payloadHash: string;
+                                    events: {
+                                        /** @enum {string} */
+                                        event: "JOLTS" | "EMPLOYMENT" | "CPI" | "PPI";
+                                        period: string;
+                                        /** Format: date-time */
+                                        scheduledAt: string;
+                                        /** Format: date-time */
+                                        start: string;
+                                        /** Format: date-time */
+                                        end: string;
+                                    }[];
+                                } | null;
                                 gaps: number;
                                 review: {
                                     /** @constant */
