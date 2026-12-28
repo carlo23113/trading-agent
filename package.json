@@ -39,6 +39,8 @@
     "db:seed:fixtures": "tsx apps/api/prisma/seed.ts",
     "research:replay": "node --import tsx scripts/replay.ts",
     "calendar:replay": "node --import tsx scripts/calendar.ts",
+    "risk:replay": "node --import tsx scripts/risk.ts",
+    "risk:stop": "node --import tsx scripts/stop.ts",
     "decision:replay": "sh scripts/python-service.sh analysis python -m app.llm.replay",
     "generate": "tsx scripts/generate.ts && openapi-typescript packages/contracts/openapi.json -o packages/contracts/client.d.ts",
     "dev": "tsc -p tsconfig.build.json && sh scripts/stack.sh \"pnpm --filter @gold/web exec nuxt dev --host 127.0.0.1\"",

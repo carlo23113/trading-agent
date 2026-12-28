@@ -13,6 +13,143 @@
     }
   },
   "paths": {
+    "/api/v1/accounts/{id}/risk": {
+      "get": {
+        "security": [
+          {
+            "reader": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "paper-1"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Process status",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "account": {
+                      "type": "string",
+                      "const": "paper-1"
+                    },
+                    "mode": {
+                      "type": "string",
+                      "const": "PAPER"
+                    },
+                    "source": {
+                      "type": "string",
+                      "const": "SIMULATED"
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "PAUSED",
+                        "HALTED"
+                      ]
+                    },
+                    "policyHash": {
+                      "type": "string",
+                      "pattern": "^[a-f0-9]{64}$"
+                    },
+                    "epoch": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "day": {
+                      "type": "string",
+                      "format": "date",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                    },
+                    "equity": {
+                      "type": "string",
+                      "pattern": "^-?\\d+(\\.\\d+)?$"
+                    },
+                    "baseline": {
+                      "type": "string",
+                      "pattern": "^-?\\d+(\\.\\d+)?$"
+                    },
+                    "peak": {
+                      "type": "string",
+                      "pattern": "^-?\\d+(\\.\\d+)?$"
+                    },
+                    "reserved": {
+                      "type": "string",
+                      "pattern": "^-?\\d+(\\.\\d+)?$"
+                    },
+                    "openRisk": {
+                      "type": "string",
+                      "pattern": "^-?\\d+(\\.\\d+)?$"
+                    },
+                    "budget": {
+                      "type": "string",
+                      "pattern": "^-?\\d+(\\.\\d+)?$"
+                    },
+                    "entries": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "alert": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 64
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "reason": {
+                      "type": "string",
+                      "enum": [
+                        "PAUSED",
+                        "HALTED",
+                        "WAIT"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "account",
+                    "mode",
+                    "source",
+                    "state",
+                    "policyHash",
+                    "epoch",
+                    "day",
+                    "equity",
+                    "baseline",
+                    "peak",
+                    "reserved",
+                    "openRisk",
+                    "budget",
+                    "entries",
+                    "alert",
+                    "reason"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/accounts/{id}/decisions": {
       "get": {
         "security": [

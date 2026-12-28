@@ -14,6 +14,7 @@ const { data } = await useAsyncData("probes", async () => {
       lag: 0,
       calendar: null,
       journal: null,
+      risk: null,
       issue: "Service unavailable",
     };
   const api = createClient<paths>({ baseUrl: origin, redirect: "error" });
@@ -70,6 +71,15 @@ const { data } = await useAsyncData("probes", async () => {
         })
         .catch(() => null)
     : null;
+  const risk = replay
+    ? await api
+        .GET("/api/v1/accounts/{id}/risk", {
+          params: { path: { id: "paper-1" } },
+          headers: { Authorization: "Bearer " + process.env.MARKET_READ_TOKEN },
+          signal: AbortSignal.timeout(4000),
+        })
+        .catch(() => null)
+    : null;
   const report = calendar?.data;
   const issue = !online
     ? "API unavailable. Check the local services."
@@ -78,6 +88,7 @@ const { data } = await useAsyncData("probes", async () => {
       ? "Restart the full development stack with npm run dev to load the current API and reader token."
       : "Check migrations and run pnpm db:seed:fixtures.";
   return {
+    risk: risk?.data ?? null,
     journal: journal?.data ?? null,
     calendar:
       report &&
@@ -104,7 +115,15 @@ const { data } = await useAsyncData("probes", async () => {
     </header>
     <section>
       <small>SYSTEM OVERVIEW</small>
-      <h1>{{ data?.online ? "Entries paused" : "Status unavailable" }}</h1>
+      <h1>
+        {{
+          data?.risk?.state === "HALTED"
+            ? "Entries halted"
+            : data?.online
+              ? "Entries paused"
+              : "Status unavailable"
+        }}
+      </h1>
       <p>Fixture environment · No broker connected</p>
     </section>
     <article v-if="data?.replay">
@@ -147,6 +166,41 @@ const { data } = await useAsyncData("probes", async () => {
     <p v-else-if="data?.replay" role="status">
       Strategy evidence unavailable. Refresh after the worker finishes.
     </p>
+    <article v-if="data?.replay" aria-label="Risk ledger">
+      <small>SIMULATED · USD · UTC</small>
+      <h2>Risk ledger</h2>
+      <template v-if="data.risk">
+        <p>
+          Policy v1 · {{ data.risk.day }} · {{ data.risk.state }} ·
+          {{ data.risk.alert ?? data.risk.reason }}
+        </p>
+        <dl>
+          <div>
+            <dt>Equity</dt>
+            <dd>{{ data.risk.equity }}</dd>
+          </div>
+          <div>
+            <dt>Day baseline / peak</dt>
+            <dd>{{ data.risk.baseline }} / {{ data.risk.peak }}</dd>
+          </div>
+          <div>
+            <dt>Open / reserved risk</dt>
+            <dd>{{ data.risk.openRisk }} / {{ data.risk.reserved }}</dd>
+          </div>
+          <div>
+            <dt>Per-trade ceiling</dt>
+            <dd>{{ data.risk.budget }}</dd>
+          </div>
+        </dl>
+        <p>
+          Entries disabled · {{ data.risk.entries }} entries today · Stop epoch
+          {{ data.risk.epoch }}
+        </p>
+      </template>
+      <p v-else role="status">
+        Risk ledger unavailable. Entries remain disabled.
+      </p>
+    </article>
     <DecisionJournal
       v-if="data?.replay"
       :page="data.journal"

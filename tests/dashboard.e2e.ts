@@ -22,6 +22,9 @@ test("paused read-only stack", async ({ page, request }) => {
   await expect(async () => {
     await page.reload();
     await expect(
+      page.getByRole("article", { name: "Risk ledger" }),
+    ).toContainText("25.00", { timeout: 1000 });
+    await expect(
       page
         .getByText("Model skipped · Deterministic check", { exact: true })
         .first(),
@@ -30,6 +33,9 @@ test("paused read-only stack", async ({ page, request }) => {
       timeout: 1000,
     });
   }).toPass({ timeout: 30000 });
+  expect((await request.get(`${api}/accounts/paper-1/risk`)).status()).toBe(
+    401,
+  );
   const journal = page.getByRole("article", { name: "Decision journal" });
   await expect(
     journal.getByText("WAIT", { exact: true }).first(),

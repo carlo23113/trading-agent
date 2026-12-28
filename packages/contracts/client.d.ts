@@ -4,6 +4,66 @@
  */
 
 export interface paths {
+    "/api/v1/accounts/{id}/risk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: "paper-1";
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Process status */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            account: "paper-1";
+                            /** @constant */
+                            mode: "PAPER";
+                            /** @constant */
+                            source: "SIMULATED";
+                            /** @enum {string} */
+                            state: "PAUSED" | "HALTED";
+                            policyHash: string;
+                            epoch: number;
+                            /** Format: date */
+                            day: string;
+                            equity: string;
+                            baseline: string;
+                            peak: string;
+                            reserved: string;
+                            openRisk: string;
+                            budget: string;
+                            entries: number;
+                            alert: string | null;
+                            /** @enum {string} */
+                            reason: "PAUSED" | "HALTED" | "WAIT";
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/accounts/{id}/decisions": {
         parameters: {
             query?: never;

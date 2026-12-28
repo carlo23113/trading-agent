@@ -240,6 +240,7 @@ model LlmToolCall {
 }
 
 model TradeDecision {
+  riskChecks       RiskCheck[]
   id               String             @id @default(uuid()) @db.Uuid
   runId            String             @unique @db.Uuid
   run              AnalysisRun        @relation(fields: [runId], references: [id])
@@ -254,4 +255,93 @@ model TradeDecision {
 
   @@index([createdAt(sort: Desc), id(sort: Desc)])
   @@map("trade_decisions")
+}
+
+model RiskPolicy {
+  hash       String       @id
+  account    String
+  version    Int
+  limits     Json
+  approvedBy String
+  createdAt  DateTime     @default(now()) @db.Timestamptz(6)
+  ledgers    RiskLedger[]
+  checks     RiskCheck[]
+
+  @@unique([account, version])
+  @@map("risk_policies")
+}
+
+model RiskLedger {
+  account    String      @id
+  policyHash String
+  policy     RiskPolicy  @relation(fields: [policyHash], references: [hash])
+  payload    Json
+  version    Int         @default(0)
+  updatedAt  DateTime    @default(now()) @db.Timestamptz(6)
+  checks     RiskCheck[]
+  events     RiskEvent[]
+
+  @@map("risk_ledgers")
+}
+
+model RiskCheck {
+  id         String         @id
+  account    String
+  ledger     RiskLedger     @relation(fields: [account], references: [account])
+  policyHash String
+  policy     RiskPolicy     @relation(fields: [policyHash], references: [hash])
+  decisionId String?        @db.Uuid
+  decision   TradeDecision? @relation(fields: [decisionId], references: [id], onDelete: Restrict)
+  verdict    String
+  evidence   Json
+  createdAt  DateTime       @default(now()) @db.Timestamptz(6)
+  intent     OrderIntent?
+
+  @@index([account, createdAt])
+  @@map("risk_checks")
+}
+
+model OrderIntent {
+  id          String           @id
+  checkId     String           @unique
+  check       RiskCheck        @relation(fields: [checkId], references: [id])
+  state       String
+  version     Int              @default(0)
+  payload     Json
+  reservation RiskReservation?
+  outbox      RiskOutbox?
+
+  @@index([state])
+  @@map("order_intents")
+}
+
+model RiskReservation {
+  intentId  String      @id
+  intent    OrderIntent @relation(fields: [intentId], references: [id])
+  amount    Decimal     @db.Decimal(24, 2)
+  state     String
+  expiresAt DateTime    @db.Timestamptz(6)
+
+  @@map("risk_reservations")
+}
+
+model RiskOutbox {
+  intentId String      @id
+  intent   OrderIntent @relation(fields: [intentId], references: [id])
+  pending  Boolean     @default(true)
+
+  @@index([pending])
+  @@map("risk_outbox")
+}
+
+model RiskEvent {
+  id        String     @id @default(uuid()) @db.Uuid
+  account   String
+  ledger    RiskLedger @relation(fields: [account], references: [account])
+  version   Int
+  payload   Json
+  createdAt DateTime   @default(now()) @db.Timestamptz(6)
+
+  @@unique([account, version])
+  @@map("risk_events")
 }

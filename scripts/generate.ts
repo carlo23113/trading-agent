@@ -1,3 +1,4 @@
+import { RiskStatus } from "../packages/contracts/risk";
 import { DecisionPage } from "../packages/contracts/decisions";
 import { CalendarReport } from "../packages/contracts/calendar";
 import { writeFileSync } from "node:fs";
@@ -31,6 +32,20 @@ save("openapi", {
     securitySchemes: { reader: { type: "http", scheme: "bearer" } },
   },
   paths: {
+    "/api/v1/accounts/{id}/risk": {
+      get: {
+        security: [{ reader: [] }],
+        parameters: [
+          {
+            name: "id",
+            in: "path",
+            required: true,
+            schema: { type: "string", enum: ["paper-1"] },
+          },
+        ],
+        responses: { 200: response(z.toJSONSchema(RiskStatus)) },
+      },
+    },
     "/api/v1/accounts/{id}/decisions": {
       get: {
         security: [{ reader: [] }],

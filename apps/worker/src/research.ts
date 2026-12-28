@@ -1,3 +1,4 @@
+import { observe } from "../../../packages/storage/risk";
 import { modelSettings } from "../../../packages/config";
 import { recordDecision } from "../../../packages/storage/decisions";
 import { select } from "../../../packages/trading-domain/decisions";
@@ -51,6 +52,7 @@ export async function evaluateReplay() {
       limits,
     ),
   );
+  await observe(view.snapshot.id, view.snapshot.specId);
   console.info(
     JSON.stringify({
       service: "worker",

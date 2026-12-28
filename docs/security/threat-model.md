@@ -27,3 +27,7 @@ Calendar access uses the server-only fixture reader. Limit input sizes and query
 ## Decision service
 
 A compromised model can fabricate IDs, request forbidden operations or consume budget. Only the authenticated worker supplies a bounded frozen context. Exclude raw headlines and account identifiers. Constrain numeric facts and summaries, authorize exact tool arguments, disable parallel calls and validate candidate binding, evidence and tool hashes again in the worker. Journal hashes and fixed summaries only. Errors fail closed to WAIT. The local worker token is a trust boundary. Context digests identify content and provide no authentication. A stolen token could incur costs with paid configuration. Keep mock defaults and isolate the analysis process and provider credential. See the [decision runbook](../runbooks/decisions.md).
+
+## Simulated execution boundary
+
+The browser can read a scoped ledger. Only a local process with database access can request pause or halt. The model has no risk, outbox or control tools. The seeded account has no start operation. Test-only leases require a disposable schema and expire against simulated time. The database owner can bypass application safeguards. Keep credentials isolated and require separate least-privilege roles, operator authentication, independent audit export and broker-side verification before extending this boundary. See [risk procedures](../runbooks/risk.md).

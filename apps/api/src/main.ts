@@ -1,3 +1,4 @@
+import { RiskController } from "./risk";
 import { DecisionsController } from "./decisions";
 import { CalendarController } from "./calendar";
 import { MarketController } from "./market";
@@ -95,6 +96,7 @@ class Health {
     MarketController,
     CalendarController,
     DecisionsController,
+    RiskController,
   ],
 })
 class Api {}
