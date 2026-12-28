@@ -1,0 +1,74 @@
+import { expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { parseFeed } from "../packages/contracts/mac-feed";
+const now = Date.parse("2026-12-28T12:05:01.100Z");
+function sample() {
+  const series = Object.fromEntries(
+    Object.entries({ M5: 300, M15: 900, H1: 3600, H4: 14400 }).map(
+      ([key, seconds]) => {
+        const last = Math.floor((now / 1000 + 7200) / seconds) * seconds - 7200;
+        return [
+          key,
+          [last - seconds, last].map((at) => [
+            at,
+            "100.00",
+            "100.20",
+            "99.90",
+            "100.02",
+            32,
+          ]),
+        ];
+      },
+    ),
+  );
+  return {
+    version: 1,
+    mode: "DEMO",
+    source: "DEMO_BROKER",
+    symbol: "XAUUSDm",
+    digits: 2,
+    offset: 7200,
+    timeMs: now,
+    bid: "100.02",
+    ask: "100.05",
+    series,
+  };
+}
+it("keeps a verified forming candle separate from the simulation", () => {
+  const chart = parseFeed(sample(), now);
+  expect(chart.series.M5[1].openAt).toBe("2026-12-28T12:05:00.000Z");
+  expect(chart.series.H4[1].openAt).toBe("2026-12-28T10:00:00.000Z");
+});
+it.each([
+  { mode: "REAL" },
+  { mode: "LIVE" },
+  { symbol: "EURUSD" },
+  { source: "SIMULATED" },
+  { bid: "100.06" },
+  { timeMs: now - 3001 },
+  { timeMs: now + 1001 },
+  { login: 123 },
+  { digits: 1 },
+  { offset: 100 },
+])("blocks invalid or private data %o", (change) => {
+  expect(() => parseFeed({ ...sample(), ...change }, now)).toThrow();
+});
+it.each(["misaligned", "future", "overlap", "invalid range", "missing"])(
+  "rejects %s candles",
+  (issue) => {
+    const s = sample();
+    if (issue === "missing") delete s.series.H1;
+    if (issue === "future") s.series.M5[1][0] = Number(s.series.M5[1][0]) + 300;
+    if (issue === "misaligned") s.series.M5[0][0] = 1;
+    if (issue === "overlap") s.series.M5[0][0] = s.series.M5[1][0];
+    if (issue === "invalid range") s.series.M5[1][2] = "50.00";
+    expect(() => parseFeed(s, now)).toThrow();
+  },
+);
+it("indicator has no trading, network, DLL or account export interface", () => {
+  const code = readFileSync("services/mac-feed/GoldDemoFeed.mq5", "utf8");
+  expect(code).not.toMatch(
+    /OrderSend|#include|#import|WebRequest|SocketCreate|AccountInfoDouble|FILE_COMMON/,
+  );
+  expect(code).toContain("ACCOUNT_TRADE_MODE_DEMO");
+});

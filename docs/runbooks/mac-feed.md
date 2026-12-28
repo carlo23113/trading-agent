@@ -1,0 +1,20 @@
+# Read-only MT5 demo chart on macOS
+
+GoldDemoFeed is an MQL5 custom indicator for a dedicated MT5 demo terminal on the same Mac. It exports prices only. Keep Algo Trading off. No WebRequest permission, DLL, password, broker API token, external service or Windows VPS is required.
+
+## Connect
+
+1. Stop the old development process with Ctrl+C in its terminal and restart with `npm run dev`. Use the existing local database and fixture setup. A newly added Nest route requires a full restart.
+2. In MT5, verify the demo account and open the broker's gold chart. Supported chart names are XAUUSD, XAUUSD.demo, XAUUSDm and GOLD. The terminal must identify the base and profit currencies as XAU and USD.
+3. Choose View → Navigator, right-click Indicators and select Refresh. Drag GoldDemoFeed onto that chart and confirm. Attach it to only one chart. Leave MT5 running.
+4. Open http://127.0.0.1:3000. The badge changes to MT5 DEMO · READ ONLY after a fresh quote and synchronized history arrive. Choose View paper replay to inspect the independent December 1 fixture.
+
+If installing on a different Mac, use MetaEditor to compile services/mac-feed/GoldDemoFeed.mq5 under MQL5/Indicators in that terminal's data folder. Alternatively run `sh scripts/compile-mac.sh` from the project root with the standard MetaQuotes macOS installation, then copy the source and compiled file from the printed build folder into MQL5/Indicators. Refresh Navigator. Do not overwrite an unrelated indicator.
+
+## Verify the connection
+
+Check MT5's Experts log for GoldDemoFeed messages. Quotes require a connected demo account, fresh ticks, synchronized M5/M15/H1/H4 candles and an accurate Mac clock. If identity changes or the terminal disconnects, the indicator stops. Verify the dedicated demo account and reattach. During closed sessions the page may initially show the historical fixture. Once demo data is on screen it stays visibly stale after three seconds without fresh ticks. It never silently turns into a simulated quote.
+
+The standard terminal data folder is under ~/Library/Application Support/net.metaquotes.wine.metatrader5/drive_c/Program Files/MetaTrader 5. The indicator replaces MQL5/Files/GoldDemoFeed-v1.json on each observed quote change, at most once per second. The API reads this fixed file only. Custom installations may use a different data directory. Do not use symlinks. The authenticated route is GET /api/v1/market/demo-chart. A 404 from the local API usually means the old process is still running. The dashboard uses a same-origin Nuxt relay and keeps the reader token on the server.
+
+The last candle is forming. The display uses the current broker UTC offset for all candles, rounded to 15 minutes. Older timestamps across daylight-saving changes can be off. This local feed is untrusted display data. It does not drive the strategy, risk engine, order execution or historical research. Paper activity stays separate. Remove the indicator from the chart to stop exporting. The last price-only file remains on disk and expires automatically.

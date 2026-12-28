@@ -1,3 +1,4 @@
+import { DemoChart } from "../packages/contracts/mac-feed";
 import { Summary, Trades } from "../packages/contracts/backtests";
 import { RiskStatus } from "../packages/contracts/risk";
 import { DecisionPage } from "../packages/contracts/decisions";
@@ -33,6 +34,16 @@ save("openapi", {
     securitySchemes: { reader: { type: "http", scheme: "bearer" } },
   },
   paths: {
+    "/api/v1/market/demo-chart": {
+      get: {
+        security: [{ reader: [] }],
+        responses: {
+          200: response(
+            z.toJSONSchema(z.strictObject({ feed: DemoChart.nullable() })),
+          ),
+        },
+      },
+    },
     ...Object.fromEntries(
       [
         ["", Summary],

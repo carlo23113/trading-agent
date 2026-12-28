@@ -13,6 +13,173 @@
     }
   },
   "paths": {
+    "/api/v1/market/demo-chart": {
+      "get": {
+        "security": [
+          {
+            "reader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Process status",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "feed": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "version": {
+                              "type": "number",
+                              "const": 1
+                            },
+                            "mode": {
+                              "type": "string",
+                              "const": "DEMO"
+                            },
+                            "source": {
+                              "type": "string",
+                              "const": "DEMO_BROKER"
+                            },
+                            "symbol": {
+                              "type": "string",
+                              "enum": [
+                                "XAUUSD",
+                                "XAUUSD.demo",
+                                "XAUUSDm",
+                                "GOLD"
+                              ]
+                            },
+                            "digits": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 8
+                            },
+                            "offset": {
+                              "type": "integer",
+                              "minimum": -43200,
+                              "maximum": 50400,
+                              "multipleOf": 900
+                            },
+                            "timeMs": {
+                              "type": "integer",
+                              "exclusiveMinimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "bid": {
+                              "type": "string",
+                              "pattern": "^(?:0|[1-9]\\d{0,10})(?:\\.\\d{1,8})?$"
+                            },
+                            "ask": {
+                              "type": "string",
+                              "pattern": "^(?:0|[1-9]\\d{0,10})(?:\\.\\d{1,8})?$"
+                            },
+                            "series": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string",
+                                "enum": [
+                                  "M5",
+                                  "M15",
+                                  "H1",
+                                  "H4"
+                                ]
+                              },
+                              "additionalProperties": {
+                                "minItems": 2,
+                                "maxItems": 49,
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "openAt": {
+                                      "type": "string",
+                                      "format": "date-time",
+                                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                    },
+                                    "closeAt": {
+                                      "type": "string",
+                                      "format": "date-time",
+                                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                    },
+                                    "open": {
+                                      "type": "string",
+                                      "pattern": "^(?:0|[1-9]\\d{0,10})(?:\\.\\d{1,8})?$"
+                                    },
+                                    "high": {
+                                      "type": "string",
+                                      "pattern": "^(?:0|[1-9]\\d{0,10})(?:\\.\\d{1,8})?$"
+                                    },
+                                    "low": {
+                                      "type": "string",
+                                      "pattern": "^(?:0|[1-9]\\d{0,10})(?:\\.\\d{1,8})?$"
+                                    },
+                                    "close": {
+                                      "type": "string",
+                                      "pattern": "^(?:0|[1-9]\\d{0,10})(?:\\.\\d{1,8})?$"
+                                    },
+                                    "tickVolume": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 9007199254740991
+                                    }
+                                  },
+                                  "required": [
+                                    "openAt",
+                                    "closeAt",
+                                    "open",
+                                    "high",
+                                    "low",
+                                    "close",
+                                    "tickVolume"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              },
+                              "required": [
+                                "M5",
+                                "M15",
+                                "H1",
+                                "H4"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "version",
+                            "mode",
+                            "source",
+                            "symbol",
+                            "digits",
+                            "offset",
+                            "timeMs",
+                            "bid",
+                            "ask",
+                            "series"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "feed"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/backtests/{id}": {
       "get": {
         "security": [

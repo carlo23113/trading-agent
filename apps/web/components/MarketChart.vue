@@ -10,7 +10,19 @@ import type { paths } from "../../../packages/contracts/client";
 type View =
   paths["/api/v1/market/snapshot/latest"]["get"]["responses"][200]["content"]["application/json"];
 const props = defineProps<{
-  series: View["series"];
+  series: Record<
+    string,
+    {
+      openAt: string;
+      closeAt: string;
+      open: string;
+      high: string;
+      low: string;
+      close: string;
+      tickVolume: number;
+    }[]
+  >;
+  demoDigits?: number;
   analysis: View["analysis"];
   calendar:
     | paths["/api/v1/calendar"]["get"]["responses"][200]["content"]["application/json"]
@@ -58,7 +70,7 @@ const publications = computed(() =>
       : [];
   }),
 );
-function draw() {
+function draw(fit = true) {
   if (!chart || !candles) return;
   const formatter = format.value;
   const timeLabel = (time: Time) => formatter.format(Number(time) * 1000);
@@ -80,9 +92,13 @@ function draw() {
     })),
   );
   markers?.setMarkers(publications.value);
-  chart.timeScale().fitContent();
+  if (fit) chart.timeScale().fitContent();
 }
-watch([tf, zone], draw);
+watch([tf, zone], () => draw());
+watch(
+  () => props.series,
+  () => draw(false),
+);
 onMounted(async () => {
   try {
     const { createChart, CandlestickSeries, ColorType, createSeriesMarkers } =
@@ -100,6 +116,15 @@ onMounted(async () => {
       },
     });
     candles = chart.addSeries(CandlestickSeries, {
+      ...(props.demoDigits === undefined
+        ? {}
+        : {
+            priceFormat: {
+              type: "price" as const,
+              precision: props.demoDigits,
+              minMove: 10 ** -props.demoDigits,
+            },
+          }),
       upColor: "#45ccae",
       downColor: "#f58076",
       wickUpColor: "#45ccae",
@@ -145,15 +170,33 @@ onBeforeUnmount(() => chart?.remove());
     </select>
   </div>
   <p aria-live="polite">
-    {{ bars.length }} closed {{ tf }} bars · Last close
-    {{ format.format(Date.parse(bars.at(-1)?.closeAt ?? "")) }}
+    <template v-if="demoDigits !== undefined"
+      >{{ bars.length - 1 }} closed {{ tf }} bars · Forming candle
+      opened</template
+    >
+    <template v-else
+      >{{ bars.length }} closed {{ tf }} bars · Last close</template
+    >
+    {{
+      format.format(
+        Date.parse(
+          (demoDigits !== undefined
+            ? bars.at(-1)?.openAt
+            : bars.at(-1)?.closeAt) ?? "",
+        ),
+      )
+    }}
     {{ zone === "UTC" ? "UTC" : "PHT" }}
   </p>
   <div
     ref="host"
     class="plot"
     role="img"
-    :aria-label="'Simulated XAUUSD ' + tf + ' candles'"
+    :aria-label="
+      (demoDigits !== undefined ? 'MT5 demo XAUUSD ' : 'Simulated XAUUSD ') +
+      tf +
+      ' candles'
+    "
   ></div>
   <p v-if="publications.length" data-testid="release-markers">
     Synthetic releases on chart ·
@@ -161,7 +204,13 @@ onBeforeUnmount(() => chart?.remove());
   </p>
   <p v-if="error">Chart unavailable</p>
   <details>
-    <summary>Closed candle data</summary>
+    <summary>
+      {{
+        demoDigits === undefined
+          ? "Closed candle data"
+          : "Candle data · Last row forming"
+      }}
+    </summary>
     <table>
       <thead>
         <tr>

@@ -39,3 +39,7 @@ Treat the local Git checkout, fixture generator and locked Python environment as
 ## Demo bridge staging
 
 The separate Windows offline package includes no configured connection. Treat settings, the terminal, SQLite journal and any operator or signing material as sensitive. The reader never mounts the executor. HMAC and replay checks do not establish client certificate identity or independent risk approval. Do not host the executor without mTLS enforcement, a dedicated operator-authorized DEMO risk ledger, identity isolation and independent reconciliation. A terminal can switch accounts between calls, so require a dedicated restricted Windows user and no other account sessions. SQLite cannot make broker submission atomic. Recovery preserves ambiguity and blocks further entries. See [Windows offline checks](../runbooks/demo-bridge.md).
+
+## Local Mac demo chart
+
+The indicator reads terminal identity locally to stop on a demo account switch. Its fixed local export contains quotes, time metadata, symbol and candles only. The API rejects unknown fields, invalid prices, unexpected symbols, stale timestamps, oversized files and final-path symlinks. The same-user file is not authenticated broker evidence. Anyone with local write access could fabricate a display. Never use it to approve an order. A loopback-only same-origin dashboard relay serves this price-only data and keeps the internal bearer server-side. No broker credentials, account balances or tickets flow to the browser.

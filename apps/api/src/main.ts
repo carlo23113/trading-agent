@@ -1,3 +1,4 @@
+import { MacFeedController } from "./mac-feed";
 import { BacktestController } from "./backtests";
 import { RiskController } from "./risk";
 import { DecisionsController } from "./decisions";
@@ -95,6 +96,7 @@ class Health {
   controllers: [
     Health,
     MarketController,
+    MacFeedController,
     CalendarController,
     DecisionsController,
     RiskController,

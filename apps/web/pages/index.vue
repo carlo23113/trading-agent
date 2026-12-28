@@ -117,12 +117,56 @@ const { data } = await useAsyncData("probes", async () => {
       : 0,
   };
 });
+
+type Payload =
+  paths["/api/v1/market/demo-chart"]["get"]["responses"][200]["content"]["application/json"];
+const demo = shallowRef<Payload["feed"]>(null);
+const preferReplay = ref(false);
+const fresh = ref(false);
+const showingDemo = computed(() => !!demo.value && !preferReplay.value);
+let timer: ReturnType<typeof setTimeout> | undefined;
+let expiry: ReturnType<typeof setTimeout> | undefined;
+let disposed = false;
+async function poll() {
+  const response = await $fetch<Payload>("/api/demo-chart", {
+    headers: { "X-Chart-Reader": "dashboard" },
+    timeout: 2000,
+    retry: 0,
+    cache: "no-store",
+  }).catch(() => null);
+  if (disposed) return;
+  const next = response?.feed;
+  const age = next ? Date.now() - next.timeMs : Infinity;
+  clearTimeout(expiry);
+  if (
+    next?.source === "DEMO_BROKER" &&
+    next.mode === "DEMO" &&
+    age >= -1000 &&
+    age < 3000 &&
+    next.timeMs >= (demo.value?.timeMs ?? 0)
+  ) {
+    demo.value = next;
+    fresh.value = true;
+    expiry = setTimeout(() => {
+      fresh.value = false;
+    }, 3000 - age);
+  } else fresh.value = false;
+  timer = setTimeout(poll, 1200);
+}
+onMounted(() => {
+  void poll();
+});
+onBeforeUnmount(() => {
+  disposed = true;
+  clearTimeout(timer);
+  clearTimeout(expiry);
+});
 </script>
 <template>
   <main>
     <header>
       <strong><span>◆</span> GOLD &nbsp; / &nbsp; XAUUSD</strong
-      ><b>PAPER · SIMULATED</b>
+      ><b>{{ showingDemo ? "MT5 DEMO · READ ONLY" : "PAPER · SIMULATED" }}</b>
     </header>
     <section>
       <small>SYSTEM OVERVIEW</small>
@@ -135,138 +179,183 @@ const { data } = await useAsyncData("probes", async () => {
               : "Status unavailable"
         }}
       </h1>
-      <p>Fixture environment · No broker connected</p>
-    </section>
-    <article v-if="data?.replay">
-      <div class="ticker">
-        <strong>XAUUSD</strong> Bid {{ data.replay.quote.bid }} · Ask
-        {{ data.replay.quote.ask }}
-      </div>
-      <p class="warning">
-        Historical simulation ·
-        {{ data.lag > 3 ? "Stale" : "Outside live use" }} ·
-        {{ data.lag.toLocaleString("en-US") }} s from wall clock ·
+      <p v-if="showingDemo">
         {{
-          data.calendar?.riskFlag === "BLOCK"
-            ? "Macro entry block"
-            : data.calendar
-              ? "Synthetic calendar"
-              : "Calendar unavailable · Entries blocked"
+          fresh
+            ? "MT5 demo quotes · Display only"
+            : "Demo feed stale · Showing last received data"
         }}
       </p>
+      <p v-else>Fixture environment · Historical data only</p>
+      <button
+        v-if="demo"
+        class="feed-switch"
+        @click="preferReplay = !preferReplay"
+      >
+        {{ showingDemo ? "View paper replay" : "View MT5 demo" }}
+      </button>
+      <details v-else class="feed-help">
+        <summary>Waiting for MT5 demo quotes · Setup</summary>
+        Open a demo XAU/USD chart in MT5. Refresh Indicators in Navigator, then
+        drag GoldDemoFeed onto the chart. Keep Algo Trading off. The chart
+        switches automatically when fresh quotes arrive.
+      </details>
+    </section>
+    <article v-if="showingDemo && demo" aria-label="MT5 demo chart">
+      <div class="ticker">
+        <strong>{{ demo.symbol }}</strong> Bid {{ demo.bid }} · Ask
+        {{ demo.ask }} · Spread
+        {{ (Number(demo.ask) - Number(demo.bid)).toFixed(demo.digits) }}
+      </div>
+      <p role="status">
+        {{ fresh ? "Receiving quotes" : "STALE · Last quote" }} ·
+        {{ new Date(demo.timeMs).toISOString() }}
+      </p>
       <MarketChart
-        :series="data.replay.series"
-        :analysis="data.replay.analysis"
-        :calendar="data.calendar"
+        :series="demo.series"
+        :analysis="null"
+        :calendar="null"
+        :demo-digits="demo.digits"
+        :key="demo.symbol"
       />
-      <p class="stamp">
-        Snapshot {{ data.replay.snapshot.id.slice(0, 12) }} ·
-        {{ data.replay.snapshot.asOf }} · No entry eligibility
+      <p>
+        Demo data only · No strategy evaluations or execution · Historical times
+        use the current broker UTC offset.
       </p>
     </article>
-    <p v-else role="status">Market snapshot unavailable. {{ data?.issue }}</p>
-    <EconomicCalendar v-if="data?.calendar" :report="data.calendar" />
-    <p v-else-if="data?.replay" role="alert">
-      Calendar unavailable. Entries blocked. Check migrations and restart the
-      full development stack.
-    </p>
-    <StrategyEvidence
-      v-if="data?.replay?.analysis"
-      :report="data.replay.analysis"
-    />
-    <p v-else-if="data?.replay" role="status">
-      Strategy evidence unavailable. Refresh after the worker finishes.
-    </p>
-    <article v-if="data?.replay" aria-label="Risk ledger">
-      <small>SIMULATED · USD · UTC</small>
-      <h2>Risk ledger</h2>
-      <template v-if="data.risk">
-        <p>
-          Policy v1 · {{ data.risk.day }} · {{ data.risk.state }} ·
-          {{ data.risk.alert ?? data.risk.reason }}
-        </p>
-        <dl>
-          <div>
-            <dt>Equity</dt>
-            <dd>{{ data.risk.equity }}</dd>
-          </div>
-          <div>
-            <dt>Day baseline / peak</dt>
-            <dd>{{ data.risk.baseline }} / {{ data.risk.peak }}</dd>
-          </div>
-          <div>
-            <dt>Open / reserved risk</dt>
-            <dd>{{ data.risk.openRisk }} / {{ data.risk.reserved }}</dd>
-          </div>
-          <div>
-            <dt>Per-trade ceiling</dt>
-            <dd>{{ data.risk.budget }}</dd>
-          </div>
-        </dl>
-        <p>
-          Entries disabled · {{ data.risk.entries }} entries today · Stop epoch
-          {{ data.risk.epoch }}
-        </p>
-      </template>
-      <p v-else role="status">
-        Risk ledger unavailable. Entries remain disabled.
-      </p>
-    </article>
-    <article v-if="data?.replay" aria-label="Historical replay">
-      <small>BACKTEST · SYNTHETIC DATA · USD</small>
-      <h2>Historical replay</h2>
-      <template v-if="data.backtest">
-        <p>
-          {{ data.backtest.manifest.from.slice(0, 10) }} to
-          {{ data.backtest.manifest.to.slice(0, 10) }} ·
-          {{ data.backtest.checksum.slice(0, 12) }}
-        </p>
-        <BacktestCurve :trials="data.backtest.results" />
-        <div style="overflow-x: auto">
-          <table
-            style="
-              width: 100%;
-              text-align: right;
-              font-variant-numeric: tabular-nums;
-            "
-          >
-            <thead>
-              <tr>
-                <th style="text-align: left">Trial</th>
-                <th>Trades</th>
-                <th>Net USD</th>
-                <th>Max drawdown</th>
-                <th>Holdout net</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="item in data.backtest.results" :key="item.trial">
-                <th scope="row" style="text-align: left">
-                  {{ item.trial.replaceAll("_", " ") }}
-                </th>
-                <td>{{ item.metrics.count }}</td>
-                <td>{{ item.metrics.net }}</td>
-                <td>{{ item.metrics.maxDrawdown }}</td>
-                <td>{{ item.holdout.net }}</td>
-              </tr>
-            </tbody>
-          </table>
+    <template v-else>
+      <article v-if="data?.replay">
+        <div class="ticker">
+          <strong>XAUUSD</strong> Bid {{ data.replay.quote.bid }} · Ask
+          {{ data.replay.quote.ask }}
         </div>
-        <p>
-          Baseline and mock use the original risk policy. Lower-cost and stress
-          trials use hypothetical costs. These synthetic results cannot
-          establish profitability.
+        <p class="warning">
+          Historical simulation ·
+          {{ data.lag > 3 ? "Stale" : "Outside live use" }} ·
+          {{ data.lag.toLocaleString("en-US") }} s from wall clock ·
+          {{
+            data.calendar?.riskFlag === "BLOCK"
+              ? "Macro entry block"
+              : data.calendar
+                ? "Synthetic calendar"
+                : "Calendar unavailable · Entries blocked"
+          }}
         </p>
-      </template>
-      <p v-else>
-        No verified report available. Run pnpm backtest:save and refresh.
+        <MarketChart
+          :series="data.replay.series"
+          :analysis="data.replay.analysis"
+          :calendar="data.calendar"
+        />
+        <p class="stamp">
+          Snapshot {{ data.replay.snapshot.id.slice(0, 12) }} ·
+          {{ data.replay.snapshot.asOf }} · No entry eligibility
+        </p>
+      </article>
+      <p v-else role="status">Market snapshot unavailable. {{ data?.issue }}</p>
+      <EconomicCalendar v-if="data?.calendar" :report="data.calendar" />
+      <p v-else-if="data?.replay" role="alert">
+        Calendar unavailable. Entries blocked. Check migrations and restart the
+        full development stack.
       </p>
-    </article>
-    <DecisionJournal
-      v-if="data?.replay"
-      :page="data.journal"
-      :snapshot-id="data.replay.snapshot.id"
-    />
+      <StrategyEvidence
+        v-if="data?.replay?.analysis"
+        :report="data.replay.analysis"
+      />
+      <p v-else-if="data?.replay" role="status">
+        Strategy evidence unavailable. Refresh after the worker finishes.
+      </p>
+      <article v-if="data?.replay" aria-label="Risk ledger">
+        <small>SIMULATED · USD · UTC</small>
+        <h2>Risk ledger</h2>
+        <template v-if="data.risk">
+          <p>
+            Policy v1 · {{ data.risk.day }} · {{ data.risk.state }} ·
+            {{ data.risk.alert ?? data.risk.reason }}
+          </p>
+          <dl>
+            <div>
+              <dt>Equity</dt>
+              <dd>{{ data.risk.equity }}</dd>
+            </div>
+            <div>
+              <dt>Day baseline / peak</dt>
+              <dd>{{ data.risk.baseline }} / {{ data.risk.peak }}</dd>
+            </div>
+            <div>
+              <dt>Open / reserved risk</dt>
+              <dd>{{ data.risk.openRisk }} / {{ data.risk.reserved }}</dd>
+            </div>
+            <div>
+              <dt>Per-trade ceiling</dt>
+              <dd>{{ data.risk.budget }}</dd>
+            </div>
+          </dl>
+          <p>
+            Entries disabled · {{ data.risk.entries }} entries today · Stop
+            epoch
+            {{ data.risk.epoch }}
+          </p>
+        </template>
+        <p v-else role="status">
+          Risk ledger unavailable. Entries remain disabled.
+        </p>
+      </article>
+      <article v-if="data?.replay" aria-label="Historical replay">
+        <small>BACKTEST · SYNTHETIC DATA · USD</small>
+        <h2>Historical replay</h2>
+        <template v-if="data.backtest">
+          <p>
+            {{ data.backtest.manifest.from.slice(0, 10) }} to
+            {{ data.backtest.manifest.to.slice(0, 10) }} ·
+            {{ data.backtest.checksum.slice(0, 12) }}
+          </p>
+          <BacktestCurve :trials="data.backtest.results" />
+          <div style="overflow-x: auto">
+            <table
+              style="
+                width: 100%;
+                text-align: right;
+                font-variant-numeric: tabular-nums;
+              "
+            >
+              <thead>
+                <tr>
+                  <th style="text-align: left">Trial</th>
+                  <th>Trades</th>
+                  <th>Net USD</th>
+                  <th>Max drawdown</th>
+                  <th>Holdout net</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="item in data.backtest.results" :key="item.trial">
+                  <th scope="row" style="text-align: left">
+                    {{ item.trial.replaceAll("_", " ") }}
+                  </th>
+                  <td>{{ item.metrics.count }}</td>
+                  <td>{{ item.metrics.net }}</td>
+                  <td>{{ item.metrics.maxDrawdown }}</td>
+                  <td>{{ item.holdout.net }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p>
+            Baseline and mock use the original risk policy. Lower-cost and
+            stress trials use hypothetical costs. These synthetic results cannot
+            establish profitability.
+          </p>
+        </template>
+        <p v-else>
+          No verified report available. Run pnpm backtest:save and refresh.
+        </p>
+      </article>
+      <DecisionJournal
+        v-if="data?.replay"
+        :page="data.journal"
+        :snapshot-id="data.replay.snapshot.id"
+      />
+    </template>
     <dl>
       <div>
         <dt>Control plane</dt>
@@ -278,7 +367,17 @@ const { data } = await useAsyncData("probes", async () => {
       </div>
       <div>
         <dt>Market data</dt>
-        <dd>{{ data?.replay ? "Fixture replay" : "Unavailable" }}</dd>
+        <dd>
+          {{
+            showingDemo
+              ? fresh
+                ? "MT5 demo"
+                : "Stale"
+              : data?.replay
+                ? "Fixture replay"
+                : "Unavailable"
+          }}
+        </dd>
       </div>
       <div>
         <dt>Execution</dt>
@@ -286,7 +385,11 @@ const { data } = await useAsyncData("probes", async () => {
       </div>
     </dl>
     <footer>
-      Checked on page load
+      {{
+        showingDemo
+          ? "Demo quotes refresh automatically"
+          : "Checked on page load"
+      }}
       <a href="/" @click.prevent="reloadNuxtApp({ force: true })"
         >Refresh status ↻</a
       >
@@ -294,6 +397,23 @@ const { data } = await useAsyncData("probes", async () => {
   </main>
 </template>
 <style>
+.feed-help {
+  color: var(--muted);
+  line-height: 1.6;
+}
+.feed-help summary {
+  cursor: pointer;
+  color: var(--accent);
+}
+.feed-switch {
+  cursor: pointer;
+  color: var(--accent);
+  background: transparent;
+  border: 1px solid currentColor;
+  border-radius: 6px;
+  padding: 8px 14px;
+}
+
 :root {
   color-scheme: dark light;
   --bg: #101519;

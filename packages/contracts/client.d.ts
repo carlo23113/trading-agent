@@ -4,6 +4,70 @@
  */
 
 export interface paths {
+    "/api/v1/market/demo-chart": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Process status */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            feed: {
+                                /** @constant */
+                                version: 1;
+                                /** @constant */
+                                mode: "DEMO";
+                                /** @constant */
+                                source: "DEMO_BROKER";
+                                /** @enum {string} */
+                                symbol: "XAUUSD" | "XAUUSD.demo" | "XAUUSDm" | "GOLD";
+                                digits: number;
+                                offset: number;
+                                timeMs: number;
+                                bid: string;
+                                ask: string;
+                                series: {
+                                    [key: string]: {
+                                        /** Format: date-time */
+                                        openAt: string;
+                                        /** Format: date-time */
+                                        closeAt: string;
+                                        open: string;
+                                        high: string;
+                                        low: string;
+                                        close: string;
+                                        tickVolume: number;
+                                    }[];
+                                };
+                            } | null;
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/backtests/{id}": {
         parameters: {
             query?: never;
