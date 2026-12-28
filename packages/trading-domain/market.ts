@@ -76,7 +76,10 @@ function aggregate(rows: Candle[], tf: Interval) {
 export function ingest(
   input: { bars: unknown[]; quote: unknown; spec: unknown; account: unknown },
   now: number,
+  calendar?: import("../contracts/calendar").Calendar,
 ) {
+  if (calendar && calendar.asOf !== iso(now))
+    throw Error("Mismatched calendar clock");
   const account = AccountSnapshot.parse(input.account);
   const spec = InstrumentSpec.parse(input.spec);
   normalizeAlias(spec.brokerSymbol, "XAUUSD");
@@ -124,8 +127,8 @@ export function ingest(
     featureVersion: "none",
     features: {},
     regime: "UNKNOWN",
-    macroSnapshotId: "macro-unknown",
-    missing: ["calendar", "features"],
+    macroSnapshotId: calendar?.id ?? "macro-unknown",
+    missing: calendar ? ["features"] : ["calendar", "features"],
     freshness: "FRESH",
     status: "UNAVAILABLE",
   };

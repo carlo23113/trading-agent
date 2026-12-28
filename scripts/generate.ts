@@ -1,3 +1,4 @@
+import { CalendarReport } from "../packages/contracts/calendar";
 import { writeFileSync } from "node:fs";
 import { z } from "zod";
 import { contracts, DashboardView, Bar } from "../packages/contracts";
@@ -24,11 +25,25 @@ const health = z.strictObject({
 });
 save("openapi", {
   openapi: "3.1.0",
-  info: { title: "PAPER research", version: "1.1.0" },
+  info: { title: "PAPER research", version: "1.2.0" },
   components: {
     securitySchemes: { reader: { type: "http", scheme: "bearer" } },
   },
   paths: {
+    "/api/v1/calendar": {
+      get: {
+        security: [{ reader: [] }],
+        description:
+          "Synthetic replay calendar. Event filter is half-open UTC. Risk covers the complete snapshot.",
+        parameters: ["from", "to"].map((name) => ({
+          name,
+          in: "query",
+          required: true,
+          schema: { type: "string", format: "date-time" },
+        })),
+        responses: { 200: response(z.toJSONSchema(CalendarReport)) },
+      },
+    },
     "/api/v1/market/snapshot/latest": {
       get: {
         security: [{ reader: [] }],

@@ -7,7 +7,14 @@ const origin =
     : "http://127.0.0.1:3100";
 const { data } = await useAsyncData("probes", async () => {
   if (!import.meta.server)
-    return { online: false, ready: false, replay: null, lag: 0 };
+    return {
+      online: false,
+      ready: false,
+      replay: null,
+      lag: 0,
+      calendar: null,
+      issue: "Service unavailable",
+    };
   const api = createClient<paths>({ baseUrl: origin, redirect: "error" });
   const health = await api
     .GET("/api/v1/health", { signal: AbortSignal.timeout(2000) })
@@ -40,7 +47,35 @@ const { data } = await useAsyncData("probes", async () => {
     view?.snapshot.source === "SIMULATED" && view.quote.source === "SIMULATED"
       ? view
       : null;
+  const date = (offset: number) =>
+    new Date(Date.parse(replay?.snapshot.asOf ?? "") + offset)
+      .toISOString()
+      .replace(".000Z", "Z");
+  const calendar = replay
+    ? await api
+        .GET("/api/v1/calendar", {
+          params: { query: { from: date(-86400000), to: date(86400000) } },
+          headers: { Authorization: "Bearer " + process.env.MARKET_READ_TOKEN },
+          signal: AbortSignal.timeout(4000),
+        })
+        .catch(() => null)
+    : null;
+  const report = calendar?.data;
+  const issue = !online
+    ? "API unavailable. Check the local services."
+    : !process.env.MARKET_READ_TOKEN ||
+        [401, 404, 422].includes(market?.response.status ?? 0)
+      ? "Restart the full development stack with npm run dev to load the current API and reader token."
+      : "Check migrations and run pnpm db:seed:fixtures.";
   return {
+    calendar:
+      report &&
+      report.source === "SIMULATED" &&
+      report.id === replay?.snapshot.macroSnapshotId &&
+      report.asOf === replay.snapshot.asOf
+        ? report
+        : null,
+    issue,
     online,
     ready: readiness?.data?.ready === true,
     replay,
@@ -69,20 +104,30 @@ const { data } = await useAsyncData("probes", async () => {
       <p class="warning">
         Historical simulation ·
         {{ data.lag > 3 ? "Stale" : "Outside live use" }} ·
-        {{ data.lag.toLocaleString("en-US") }} s from wall clock · Calendar
-        unavailable
+        {{ data.lag.toLocaleString("en-US") }} s from wall clock ·
+        {{
+          data.calendar?.riskFlag === "BLOCK"
+            ? "Macro entry block"
+            : data.calendar
+              ? "Synthetic calendar"
+              : "Calendar unavailable · Entries blocked"
+        }}
       </p>
       <MarketChart
         :series="data.replay.series"
         :analysis="data.replay.analysis"
+        :calendar="data.calendar"
       />
       <p class="stamp">
         Snapshot {{ data.replay.snapshot.id.slice(0, 12) }} ·
         {{ data.replay.snapshot.asOf }} · No entry eligibility
       </p>
     </article>
-    <p v-else role="status">
-      Market snapshot unavailable. Check API and fixture seed.
+    <p v-else role="status">Market snapshot unavailable. {{ data?.issue }}</p>
+    <EconomicCalendar v-if="data?.calendar" :report="data.calendar" />
+    <p v-else-if="data?.replay" role="alert">
+      Calendar unavailable. Entries blocked. Check migrations and restart the
+      full development stack.
     </p>
     <StrategyEvidence
       v-if="data?.replay?.analysis"

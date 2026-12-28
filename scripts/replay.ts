@@ -1,10 +1,10 @@
 import { execFileSync } from "node:child_process";
-import { clock, feed } from "../packages/test-fixtures/feed";
-import { ingest } from "../packages/trading-domain/market";
+import { calendarReplay } from "../packages/test-fixtures/calendar";
+
 import { projection, verifyReport } from "../packages/trading-domain/research";
 
 export function replay() {
-  const { view } = ingest(feed(), clock + 1000);
+  const { view } = calendarReplay();
   const output = execFileSync(
     "sh",
     ["scripts/python-service.sh", "analysis", "python", "-m", "app.replay"],

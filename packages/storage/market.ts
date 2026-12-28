@@ -1,8 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { Client } from "pg";
 import { AccountSnapshot, MarketView, intervals } from "../contracts";
-import { digest, ingest } from "../trading-domain/market";
-import { clock, feed } from "../test-fixtures/feed";
+import { digest } from "../trading-domain/market";
+import { calendarReplay } from "../test-fixtures/calendar";
+import { storeCalendar } from "./calendar";
+import { feed } from "../test-fixtures/feed";
 const scope = "PAPER/paper-1/XAUUSD/v1";
 async function checkLinks(db: Client, bars: Partial<Record<string, string[]>>) {
   const refs = Object.values(bars).flat();
@@ -14,7 +16,8 @@ async function checkLinks(db: Client, bars: Partial<Record<string, string[]>>) {
 }
 export async function ingestReplay(db: Client) {
   const input = feed();
-  const { account, view } = ingest(input, clock + 1000);
+  const { account, view, calendar } = calendarReplay();
+  await storeCalendar(db, calendar);
   const { spec, quote, snapshot, series } = view;
   // Publish one second after the last bar arrives. Refuse dangling references.
   const records = [...input.bars, ...series.M15, ...series.H1, ...series.H4];
@@ -49,7 +52,7 @@ FROM jsonb_to_recordset($2::jsonb) AS t(b jsonb,h text) ON CONFLICT(hash) DO NOT
     [randomUUID(), scope, account.brokerAt, account, digest(account)],
   );
   await db.query(
-    `INSERT INTO market_snapshots(id,feed,"asOf",hash,"quoteHash","specHash","accountHash",payload) VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT(hash) DO NOTHING`,
+    `INSERT INTO market_snapshots(id,feed,"asOf",hash,"quoteHash","specHash","accountHash",payload,revision,"macroHash") VALUES($1,$2,$3,$4,$5,$6,$7,$8,2,$9) ON CONFLICT(hash) DO NOTHING`,
     [
       randomUUID(),
       scope,
@@ -59,6 +62,7 @@ FROM jsonb_to_recordset($2::jsonb) AS t(b jsonb,h text) ON CONFLICT(hash) DO NOT
       snapshot.specId,
       digest(account),
       view,
+      calendar.id,
     ],
   );
   return snapshot.id;
@@ -74,7 +78,7 @@ export async function latest() {
     const {
       rows: [row],
     } = await db.query(
-      `SELECT m.hash,m.payload,a.payload AS account FROM market_snapshots m JOIN account_snapshots a ON a.hash=m."accountHash" WHERE m.feed=$1 ORDER BY m."asOf" DESC LIMIT 1`,
+      `SELECT m.hash,m.payload,a.payload AS account FROM market_snapshots m JOIN account_snapshots a ON a.hash=m."accountHash" WHERE m.feed=$1 AND m.revision=2 ORDER BY m."asOf" DESC LIMIT 1`,
       [scope],
     );
     const view = MarketView.parse(row.payload);

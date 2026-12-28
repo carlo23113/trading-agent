@@ -19,3 +19,7 @@ The dashboard may present synthetic bars to any local viewer. Nest restricts mar
 The development launcher issues a separate temporary worker token for POST /internal/v1/analyze. The endpoint accepts a bounded simulated snapshot projection without account identity, credentials, policy changes or execution capabilities. Python checks frozen bar timing and validates the request shape. The worker checks the response against the original snapshot, version, evidence, tick alignment and expiration. The API reads the linked historical report after integrity validation. The database rejects row edits and any candidate status other than RESEARCH_ONLY.
 
 Loopback bearer authorization assumes trusted local processes. A compromised analysis process can still misstate measurements. Content hashes detect accidental changes and bind versions but do not authenticate a malicious author. Keep the worker and analysis isolated before deployment. Live, demo execution and model tools remain unavailable.
+
+## Phase 3 additions
+
+Calendar access uses the server-only fixture reader. Limit input sizes and query windows. Recompute policy from linked version payloads and health before returning evidence. Never interpret a filtered list or unverified health as permission to enter. Render source labels as text. Provider hashes protect replay consistency, without proving source authenticity. Before adding a remote source, verify licensing, service authentication, polling limits, source timestamps and independent coverage. The simulated calendar cannot detect unexpected real news.

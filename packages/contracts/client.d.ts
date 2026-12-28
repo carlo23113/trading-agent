@@ -4,6 +4,141 @@
  */
 
 export interface paths {
+    "/api/v1/calendar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Synthetic replay calendar. Event filter is half-open UTC. Risk covers the complete snapshot. */
+        get: {
+            parameters: {
+                query: {
+                    from: string;
+                    to: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Process status */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            id: string;
+                            /** Format: date-time */
+                            asOf: string;
+                            /** @constant */
+                            source: "SIMULATED";
+                            health: {
+                                provider: string;
+                                /** Format: date-time */
+                                checkedAt: string;
+                                /** Format: date-time */
+                                coverageFrom: string;
+                                /** Format: date-time */
+                                coverageTo: string;
+                                healthy: boolean;
+                                spreadStable: boolean | null;
+                                volatilityStable: boolean | null;
+                            }[];
+                            /** @constant */
+                            policyVersion: "1.0.0";
+                            /** @enum {string} */
+                            riskFlag: "BLOCK" | "CLEAR";
+                            reasons: string[];
+                            blackoutUntil: string | null;
+                            windows: {
+                                /** Format: date-time */
+                                from: string;
+                                /** Format: date-time */
+                                to: string;
+                                events: string[];
+                            }[];
+                            events: {
+                                current: {
+                                    provider: string;
+                                    providerEventId: string;
+                                    /** @enum {string} */
+                                    eventType: "CPI" | "PPI" | "EMPLOYMENT" | "GDP" | "PCE" | "FOMC_DECISION" | "FOMC_PRESS";
+                                    period: string;
+                                    currency: string;
+                                    /** @enum {string} */
+                                    impact: "HIGH" | "MEDIUM" | "LOW" | "UNKNOWN";
+                                    timezone: string;
+                                    /** Format: uri */
+                                    sourceUrl: string;
+                                    /** Format: date-time */
+                                    scheduledAt: string;
+                                    forecast: string | null;
+                                    previous: string | null;
+                                    actual: string | null;
+                                    units: string;
+                                    actualUnits: string | null;
+                                    actualPeriod: string | null;
+                                    releasedAt: string | null;
+                                    /** Format: date-time */
+                                    firstObservedAt: string;
+                                    /** Format: date-time */
+                                    ingestedAt: string;
+                                    revision: number;
+                                    /** @enum {string} */
+                                    status: "SCHEDULED" | "RELEASED" | "REVISED" | "DELAYED" | "CANCELLED" | "UNKNOWN";
+                                    payloadHash: string;
+                                };
+                                history: {
+                                    provider: string;
+                                    providerEventId: string;
+                                    /** @enum {string} */
+                                    eventType: "CPI" | "PPI" | "EMPLOYMENT" | "GDP" | "PCE" | "FOMC_DECISION" | "FOMC_PRESS";
+                                    period: string;
+                                    currency: string;
+                                    /** @enum {string} */
+                                    impact: "HIGH" | "MEDIUM" | "LOW" | "UNKNOWN";
+                                    timezone: string;
+                                    /** Format: uri */
+                                    sourceUrl: string;
+                                    /** Format: date-time */
+                                    scheduledAt: string;
+                                    forecast: string | null;
+                                    previous: string | null;
+                                    actual: string | null;
+                                    units: string;
+                                    actualUnits: string | null;
+                                    actualPeriod: string | null;
+                                    releasedAt: string | null;
+                                    /** Format: date-time */
+                                    firstObservedAt: string;
+                                    /** Format: date-time */
+                                    ingestedAt: string;
+                                    revision: number;
+                                    /** @enum {string} */
+                                    status: "SCHEDULED" | "RELEASED" | "REVISED" | "DELAYED" | "CANCELLED" | "UNKNOWN";
+                                    payloadHash: string;
+                                }[];
+                                surprise: string | null;
+                                standardized: string | null;
+                                conflict: boolean;
+                            }[];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/market/snapshot/latest": {
         parameters: {
             query?: never;

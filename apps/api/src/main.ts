@@ -1,3 +1,4 @@
+import { CalendarController } from "./calendar";
 import { MarketController } from "./market";
 import "reflect-metadata";
 import { randomUUID } from "node:crypto";
@@ -58,7 +59,13 @@ class Health {
     db.on("error", () => {});
     try {
       await db.connect();
-      if (!(await db.query("SELECT 1 FROM market_snapshots LIMIT 1")).rowCount)
+      if (
+        !(
+          await db.query(
+            "SELECT 1 FROM market_snapshots WHERE revision=2 LIMIT 1",
+          )
+        ).rowCount
+      )
         throw Error();
       await redis.connect();
       await redis.withCommandOptions({ timeout: 1500 }).ping();
@@ -81,7 +88,7 @@ class Health {
     }
   }
 }
-@Module({ controllers: [Health, MarketController] })
+@Module({ controllers: [Health, MarketController, CalendarController] })
 class Api {}
 async function main() {
   const app = await NestFactory.create(Api, {
@@ -108,7 +115,9 @@ async function main() {
   app.use((req: Request, res: Response, next: () => void) => {
     res.setHeader("Cache-Control", "no-store");
     if (
-      (req.url.includes("?") && !req.path.startsWith("/api/v1/market/")) ||
+      (req.url.includes("?") &&
+        !req.path.startsWith("/api/v1/market/") &&
+        req.path !== "/api/v1/calendar") ||
       req.headers["transfer-encoding"] ||
       Number(req.headers["content-length"] ?? 0) !== 0
     )

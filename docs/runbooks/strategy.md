@@ -12,7 +12,7 @@ npm run dev
 
 Migration 0003 adds strategies, strategy_evaluations and strategy_candidates. It leaves market data untouched. The local worker reads the latest verified PAPER snapshot, requests analysis on loopback and saves one immutable evaluation per snapshot, strategy and feature version. The stored strategy includes its parameters and Python source hash. Change the version alongside any source or parameter change and update contract pins and tests. A conflicting result cannot replace prior evidence.
 
-Open http://127.0.0.1:3000 and refresh after worker startup. The seeded replay shows **No setup** because the H1 slope is positive and H4 negative. Expand the evidence table for availability times and source hashes. Prices and times are historical simulation. The original snapshot still lacks calendar coverage. The separate research record never grants entry eligibility. Research candidates are not broker orders, approvals or LLM decisions.
+Open http://127.0.0.1:3000 and refresh after worker startup. The seeded replay shows **No setup** because the H1 slope is positive and H4 negative. Expand the evidence table for availability times and source hashes. Prices and times are historical simulation. The [Phase 3 snapshot](calendar.md) adds synthetic calendar coverage and an active entry blackout. The separate research record never grants entry eligibility. Research candidates are not broker orders, approvals or LLM decisions.
 
 If the worker logs REPLAY_UNAVAILABLE during startup, it retries with delays up to 30 seconds. For repeated errors verify migration and seed, analysis readiness and code versions. Restart the full stack to rotate local tokens. Previously verified historical evidence can still appear during an analysis outage.
 

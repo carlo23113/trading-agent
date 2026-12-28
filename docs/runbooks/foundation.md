@@ -13,7 +13,7 @@ pnpm db:seed:fixtures
 pnpm dev
 ```
 
-Run init once instead of copying the template. It creates a private random local .env and refuses overwrites. Keep the file for the lifetime of the database volume. PostgreSQL uses 127.0.0.1 port 55432, Redis 6379. The migration job runs on the host after Compose health checks. Migration 0001 adds the simulated datasets table. Migration 0002 adds immutable market and account evidence. Migration 0003 adds [strategy research](strategy.md). See [market data](market.md). Seeding by checksum is repeatable. Use an empty project database. Never aim these commands at an existing broker or production database.
+Run init once instead of copying the template. It creates a private random local .env and refuses overwrites. Keep the file for the lifetime of the database volume. PostgreSQL uses 127.0.0.1 port 55432, Redis 6379. The migration job runs on the host after Compose health checks. Migration 0001 adds the simulated datasets table. Migration 0002 adds immutable market and account evidence. Migration 0003 adds [strategy research](strategy.md). Migration 0004 adds [calendar evidence](calendar.md) and market snapshot revisions. See [market data](market.md). Seeding by checksum is repeatable. Use an empty project database. Never aim these commands at an existing broker or production database.
 
 Open http://127.0.0.1:3000 and refresh after startup. API port 3100 serves /api/v1/health and /api/v1/ready. Readiness checks the seeded market snapshot, Redis and analysis on port 8000. The worker evaluates the seeded snapshot once on startup and logs a heartbeat. No account login or trading is possible. Stop with Ctrl-C. Keep Compose up for verification.
 

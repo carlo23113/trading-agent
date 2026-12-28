@@ -43,10 +43,39 @@ test("paused read-only stack", async ({ page, request }) => {
   ).toBe(401);
   await expect(page.locator(".plot canvas").first()).toBeVisible();
   await expect(page.getByText(/Historical simulation/)).toBeVisible();
+  const calendar = page.getByRole("article", { name: "Economic calendar" });
+  await expect(calendar.getByText(/39m 58s remaining/)).toContainText(
+    "22:45:00",
+  );
+  await expect(calendar.locator("tbody tr")).toHaveCount(4);
+  await expect(calendar.getByText("+0.1 pp")).toBeVisible();
+  await calendar.getByRole("button", { name: "UTC" }).click();
+  await expect(calendar.getByText(/39m 58s remaining/)).toContainText(
+    "14:45:00",
+  );
+  await calendar
+    .getByText("Source health, revisions and blackout windows")
+    .click();
+  await expect(calendar.getByText(/Revision 2/)).toContainText("13:58:00");
+  await expect(calendar.getByText(/Revision 3/)).toHaveCount(0);
+  expect(
+    (
+      await request.get(
+        `${api}/calendar?from=2026-12-01T00:00:00Z&to=2026-12-02T00:00:00Z`,
+      )
+    ).status(),
+  ).toBe(401);
+  await expect(page.getByTestId("release-markers")).toHaveText(
+    "Synthetic releases on chart · CPI",
+  );
   await page.getByRole("combobox").selectOption("UTC");
   for (const tf of ["M15", "H1", "H4", "M5"]) {
     await page.getByRole("button", { name: tf, exact: true }).click();
-    await expect(page.locator("button[aria-pressed=true]")).toHaveText(tf);
+    if (tf === "H4")
+      await expect(page.getByTestId("release-markers")).toHaveCount(0);
+    await expect(page.locator(".tools button[aria-pressed=true]")).toHaveText(
+      tf,
+    );
   }
   await expect(page.getByText(/14:05 UTC/)).toBeVisible();
   await expect(
@@ -61,7 +90,7 @@ test("snapshot links are complete and immutable", async () => {
   try {
     await db.query("BEGIN");
     const { rows } = await db.query(
-      `SELECT hash,payload FROM market_snapshots ORDER BY "asOf" DESC LIMIT 1`,
+      `SELECT hash,payload FROM market_snapshots ORDER BY "asOf" DESC,revision DESC LIMIT 1`,
     );
     const refs = Object.values(rows[0].payload.snapshot.bars).flat();
     expect(refs.length).toBe(191);
@@ -119,6 +148,33 @@ test("one immutable worker report equals offline replay", async () => {
     await expect(
       db.query("UPDATE strategy_evaluations SET result=result WHERE id=$1", [
         row.id,
+      ]),
+    ).rejects.toThrow("Immutable market data");
+  } finally {
+    await db.query("ROLLBACK");
+    await db.end();
+  }
+});
+
+test("snapshot links exactly the observed releases and protects revision history", async () => {
+  startup();
+  const db = new Client({ connectionString: process.env.DATABASE_URL });
+  await db.connect();
+  try {
+    const { rows } = await db.query(
+      `SELECT v.id,v."ingestedAt",m."asOf",s.context,v.payload FROM market_snapshots m JOIN macro_snapshots s ON s.hash=m."macroHash" JOIN macro_event_versions l ON l."macroId"=s.id JOIN economic_event_versions v ON v.id=l."versionId" WHERE m.revision=2 ORDER BY v."ingestedAt"`,
+    );
+    expect(rows).toHaveLength(6);
+    expect(rows.every((row) => row.ingestedAt <= row.asOf)).toBe(true);
+    expect(rows[0].context.reasons).toEqual(["NEWS_BLACKOUT"]);
+    expect(rows.map((r) => r.payload.actual).filter(Boolean)).toEqual([
+      "0.4",
+      "0.3",
+    ]);
+    await db.query("BEGIN");
+    await expect(
+      db.query("UPDATE economic_event_versions SET actual=actual WHERE id=$1", [
+        rows[0].id,
       ]),
     ).rejects.toThrow("Immutable market data");
   } finally {

@@ -1,3 +1,4 @@
+import { readCalendar } from "../../../packages/storage/calendar";
 import { latest } from "../../../packages/storage/market";
 import { persist } from "../../../packages/storage/research";
 import { projection } from "../../../packages/trading-domain/research";
@@ -7,6 +8,7 @@ export async function evaluateReplay() {
   if (!token || !/^[a-f0-9]{64}$/.test(token))
     throw Error("Missing analysis identity");
   const view = await latest();
+  const calendar = await readCalendar(view.snapshot);
   const origin =
     process.env.FIXTURE_E2E === "1"
       ? "http://127.0.0.1:8300"
@@ -30,6 +32,9 @@ export async function evaluateReplay() {
       strategy: result.strategyId,
       reason: result.reason,
       entryEligible: false,
+      macroSnapshotId: calendar.id,
+      macroRisk: calendar.riskFlag,
+      alerts: calendar.reasons,
     }),
   );
 }

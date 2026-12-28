@@ -15,7 +15,8 @@ const reasons: Record<Report["reason"], string> = {
   SWING_BREAK: "A close broke the confirmed swing.",
   EXPIRED: "The trigger expired before evaluation.",
   INVALID_GEOMETRY: "Price levels failed the tick or distance checks.",
-  SETUP: "Historical setup only. Calendar and risk checks are incomplete.",
+  SETUP:
+    "Historical setup only. Entry remains disabled pending all safety checks.",
 };
 const labels: Record<Report["evidence"][number]["id"], string> = {
   H1_EMA: "H1 · EMA 20",

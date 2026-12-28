@@ -73,6 +73,9 @@ model AccountSnapshot {
 }
 
 model Snapshot {
+  revision    Int                  @default(1)
+  macroHash   String?
+  macro       MacroSnapshot?       @relation(fields: [macroHash], references: [hash])
   evaluations StrategyEvaluation[]
   id          String               @id @default(uuid()) @db.Uuid
   feed        String
@@ -86,7 +89,7 @@ model Snapshot {
   account     AccountSnapshot      @relation(fields: [accountHash], references: [hash])
   payload     Json
 
-  @@unique([feed, asOf])
+  @@unique([feed, asOf, revision])
   @@map("market_snapshots")
 }
 
@@ -134,4 +137,65 @@ model StrategyCandidate {
   status       String
 
   @@map("strategy_candidates")
+}
+
+model EconomicEvent {
+  id         String         @id @default(uuid()) @db.Uuid
+  provider   String
+  externalId String
+  eventType  String
+  currency   String
+  period     String
+  sourceUrl  String
+  versions   EventVersion[]
+
+  @@unique([provider, externalId])
+  @@map("economic_events")
+}
+
+model EventVersion {
+  id          String        @id @default(uuid()) @db.Uuid
+  eventId     String        @db.Uuid
+  event       EconomicEvent @relation(fields: [eventId], references: [id])
+  revision    Int
+  scheduledAt DateTime      @db.Timestamptz(6)
+  releasedAt  DateTime?     @db.Timestamptz(6)
+  observedAt  DateTime      @db.Timestamptz(6)
+  ingestedAt  DateTime      @db.Timestamptz(6)
+  forecast    Decimal?      @db.Decimal(24, 10)
+  previous    Decimal?      @db.Decimal(24, 10)
+  actual      Decimal?      @db.Decimal(24, 10)
+  units       String
+  impact      String
+  status      String
+  payload     Json
+  hash        String        @unique
+  snapshots   MacroLink[]
+
+  @@unique([eventId, revision])
+  @@index([scheduledAt])
+  @@map("economic_event_versions")
+}
+
+model MacroSnapshot {
+  id            String      @id @default(uuid()) @db.Uuid
+  hash          String      @unique
+  asOf          DateTime    @db.Timestamptz(6)
+  sourceHealth  Json
+  blackoutUntil DateTime?   @db.Timestamptz(6)
+  context       Json
+  markets       Snapshot[]
+  versions      MacroLink[]
+
+  @@map("macro_snapshots")
+}
+
+model MacroLink {
+  macroId   String        @db.Uuid
+  versionId String        @db.Uuid
+  macro     MacroSnapshot @relation(fields: [macroId], references: [id])
+  version   EventVersion  @relation(fields: [versionId], references: [id])
+
+  @@id([macroId, versionId])
+  @@map("macro_event_versions")
 }

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type {
   IChartApi,
+  ISeriesMarkersPluginApi,
   ISeriesApi,
   UTCTimestamp,
   Time,
@@ -11,11 +12,15 @@ type View =
 const props = defineProps<{
   series: View["series"];
   analysis: View["analysis"];
+  calendar:
+    | paths["/api/v1/calendar"]["get"]["responses"][200]["content"]["application/json"]
+    | null;
 }>();
 const tf = ref("M5");
 const zone = ref("Asia/Manila");
 const host = ref<HTMLDivElement>();
 const error = ref(false);
+let markers: ISeriesMarkersPluginApi<Time> | undefined;
 let chart: IChartApi | undefined;
 let candles: ISeriesApi<"Candlestick"> | undefined;
 const bars = computed(() => props.series[tf.value] ?? []);
@@ -29,6 +34,29 @@ const format = computed(
       minute: "2-digit",
       hourCycle: "h23",
     }),
+);
+const publications = computed(() =>
+  bars.value.flatMap((bar) => {
+    const labels = props.calendar?.events
+      .filter(
+        ({ current: e }) =>
+          e.releasedAt &&
+          e.releasedAt >= bar.openAt &&
+          e.releasedAt < bar.closeAt,
+      )
+      .map(({ current: e }) => e.eventType);
+    return labels?.length
+      ? [
+          {
+            time: (Date.parse(bar.openAt) / 1000) as UTCTimestamp,
+            position: "aboveBar" as const,
+            color: "#efc378",
+            shape: "circle" as const,
+            text: labels.join(" · "),
+          },
+        ]
+      : [];
+  }),
 );
 function draw() {
   if (!chart || !candles) return;
@@ -51,12 +79,13 @@ function draw() {
       close: Number(b.close),
     })),
   );
+  markers?.setMarkers(publications.value);
   chart.timeScale().fitContent();
 }
 watch([tf, zone], draw);
 onMounted(async () => {
   try {
-    const { createChart, CandlestickSeries, ColorType } =
+    const { createChart, CandlestickSeries, ColorType, createSeriesMarkers } =
       await import("lightweight-charts");
     if (!host.value) return;
     chart = createChart(host.value, {
@@ -77,6 +106,7 @@ onMounted(async () => {
       wickDownColor: "#f58076",
       borderVisible: false,
     });
+    markers = createSeriesMarkers(candles, []);
     const setup = props.analysis?.candidates[0];
     if (setup) {
       for (const [title, price, color] of [
@@ -125,6 +155,10 @@ onBeforeUnmount(() => chart?.remove());
     role="img"
     :aria-label="'Simulated XAUUSD ' + tf + ' candles'"
   ></div>
+  <p v-if="publications.length" data-testid="release-markers">
+    Synthetic releases on chart ·
+    {{ publications.map((p) => p.text).join(", ") }}
+  </p>
   <p v-if="error">Chart unavailable</p>
   <details>
     <summary>Closed candle data</summary>
