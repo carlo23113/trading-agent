@@ -72,3 +72,79 @@ def test_denied(api: TestClient, mt: Mock, issue: str) -> None:
         mt.copy_rates_from_pos.return_value[0]["time"] += 300
     path = "bars?count=1" if issue == "forming" else "quotes"
     assert api.get("/internal/v1/" + path).status_code == 503
+
+
+@pytest.mark.parametrize(
+    "fault",
+    [
+        "none",
+        "flat",
+        "usdHedging",
+        "marketExecution",
+        "fillOrKill",
+        "attachedProtection",
+        "fullSymbolMode",
+        "automatedTradingOff",
+        "identity",
+        "quote",
+        "metadata",
+    ],
+)
+def test_sanitized_windows_demo_check(mt: Mock, fault: str):
+    mt.ACCOUNT_MARGIN_MODE_RETAIL_HEDGING = 2
+    mt.SYMBOL_TRADE_EXECUTION_MARKET = 2
+    mt.SYMBOL_TRADE_MODE_FULL = 4
+    a = mt.account_info.return_value
+    a.margin_mode = 2
+    info = mt.symbol_info.return_value
+    vars(info).update(name="XAUUSDm", trade_exemode=2, order_mode=49, trade_mode=4)
+    mt.terminal_info.return_value.trade_allowed = False
+    if fault == "flat":
+        mt.positions_get.return_value = None
+    if fault == "usdHedging":
+        a.margin_mode = 0
+    if fault == "marketExecution":
+        info.trade_exemode = 1
+    if fault == "fillOrKill":
+        info.filling_mode = 2
+    if fault == "attachedProtection":
+        info.order_mode = 1
+    if fault == "fullSymbolMode":
+        info.trade_mode = 0
+    if fault == "automatedTradingOff":
+        mt.terminal_info.return_value.trade_allowed = True
+    if fault == "identity":
+        mt.account_info.side_effect = [a, NS(trade_mode=2)]
+    if fault == "quote":
+        mt.symbol_info_tick.return_value.time_msc = now - 4000
+    if fault == "metadata":
+        info.currency_base = "EUR"
+    reader = DemoReads(
+        mt,
+        Identity(mode="DEMO", login=123, server="sandbox", symbol="XAUUSDm"),
+        lambda: now,
+    )
+    client = TestClient(create_app(reader, token))
+    path = "/internal/v1/demo-check"
+    assert client.get(path).status_code == 401
+    res = client.get(path, headers={"Authorization": "Bearer " + token})
+    mt.order_send.assert_not_called()
+    mt.order_check.assert_not_called()
+    if fault in ("identity", "quote", "metadata"):
+        assert res.status_code == 503
+        return
+    assert res.status_code == 200
+    data = res.json()
+    assert set(data) == {
+        "mode",
+        "executionEnabled",
+        "readOnly",
+        "capturedAt",
+        "checks",
+        "specVersion",
+    }
+    assert data["readOnly"] and not data["executionEnabled"]
+    assert all(type(v) is bool for v in data["checks"].values())
+    assert [k for k, v in data["checks"].items() if not v] == (
+        [] if fault == "none" else [fault]
+    )

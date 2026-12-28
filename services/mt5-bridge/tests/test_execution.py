@@ -574,3 +574,66 @@ def test_missing_read_only_flag_denied(monkeypatch, rig: Rig):
     with pytest.raises(PermissionError):
         rig.call()
     rig.mt.order_send.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"price": 100.02},
+        {"volume": 0.05},
+        {"commission": -0.5},
+        {"position_id": 51},
+        {"order": 41},
+        {"magic": 1},
+        {"time_msc": NOW + 1},
+        {"type": 1},
+        {"swap": -0.1},
+    ],
+)
+def test_same_ticket_different_evidence_blocks_after_restart(rig: Rig, change):
+    assert rig.call()["protected"]
+    rig.restart()
+    changed = NS(**{**vars(rig.deal), **change})
+    rig.mt.history_deals_get.side_effect = lambda *args, **kwargs: (
+        (changed,) if kwargs else (rig.deal,)
+    )
+    result = rig.call("reconcile")
+    assert result["state"] == "UNKNOWN"
+    assert "protected" not in result and "observedSL" not in result
+    assert not rig.executor.journal.enabled()
+    rig.mt.order_send.assert_called_once()
+
+
+def test_consistent_rewrite_of_observed_history_is_not_accepted(rig: Rig):
+    assert rig.call()["state"] == "FILLED"
+    rig.deal.fee = -1
+    assert rig.call("reconcile")["state"] == "UNKNOWN"
+    rig.mt.order_send.assert_called_once()
+
+
+def test_exit_must_appear_in_both_sources_and_drop_old_protection(rig: Rig):
+    assert rig.call()["protected"]
+    exit_deal = NS(
+        **{
+            **vars(rig.deal),
+            "ticket": 61,
+            "order": 41,
+            "entry": 1,
+            "type": 1,
+            "profit": 12,
+            "swap": -0.25,
+            "fee": -0.05,
+        }
+    )
+    rig.mt.positions_get.return_value = ()
+    rig.mt.history_deals_get.side_effect = lambda *args, **kwargs: (
+        (rig.deal, exit_deal) if kwargs else (rig.deal,)
+    )
+    result = rig.call("reconcile")
+    assert result["state"] == "UNKNOWN" and "protected" not in result
+    rig.mt.history_deals_get.side_effect = None
+    rig.mt.history_deals_get.return_value = (exit_deal, rig.deal)
+    result = rig.call("reconcile")
+    assert result["state"] == "CLOSED" and result["realizedNet"] == "11.20"
+    assert "protected" not in result and "positionTicket" not in result
+    rig.mt.order_send.assert_called_once()

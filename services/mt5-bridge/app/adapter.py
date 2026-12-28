@@ -11,12 +11,15 @@ class Identity(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid", hide_input_in_errors=True)
     login: int = Field(gt=0)
     server: str = Field(min_length=1, max_length=100)
-    symbol: Literal["XAUUSD", "XAUUSD.demo"]
+    symbol: Literal["XAUUSD", "XAUUSD.demo", "XAUUSDm"]
     mode: Literal["DEMO"]
 
 
 class Terminal(Protocol):
     ACCOUNT_TRADE_MODE_DEMO: int
+    SYMBOL_TRADE_MODE_FULL: int
+    SYMBOL_TRADE_EXECUTION_MARKET: int
+    ACCOUNT_MARGIN_MODE_RETAIL_HEDGING: int
 
     def terminal_info(self) -> Any: ...
     def account_info(self) -> Any: ...
@@ -70,6 +73,8 @@ class DemoReads:
         if (
             not self.mt.terminal_info().connected
             or account is None
+            or type(account.trade_mode) is not int
+            or account.trade_mode != 0
             or account.trade_mode != self.mt.ACCOUNT_TRADE_MODE_DEMO
             or account.login != self.expected.login
             or account.server != self.expected.server
@@ -100,6 +105,35 @@ class DemoReads:
         self, kind: str, tf: str, count: int, account: Any, info: Any
     ) -> dict[str, Any] | list[dict[str, Any]]:
         symbol = self.expected.symbol
+        if kind == "demo-check":
+            spec = self._read("instruments", tf, count, account, info)
+            if not isinstance(spec, dict):
+                raise ValueError("Invalid contract")
+            self._read("quotes", tf, count, account, info)
+            market_with_sl_tp = 1 | 16 | 32
+            checks = dict(
+                usdHedging=account.currency == "USD"
+                and account.margin_mode == self.mt.ACCOUNT_MARGIN_MODE_RETAIL_HEDGING,
+                flat=self.mt.positions_get() == ()
+                and self.mt.orders_get() == ()
+                and Decimal(number(account.margin, False)) == 0
+                and Decimal(number(account.balance)) == Decimal(number(account.equity)),
+                marketExecution=info.trade_exemode
+                == self.mt.SYMBOL_TRADE_EXECUTION_MARKET,
+                fillOrKill="FOK" in spec["allowedFilling"],
+                attachedProtection=info.order_mode & market_with_sl_tp
+                == market_with_sl_tp,
+                fullSymbolMode=info.trade_mode == self.mt.SYMBOL_TRADE_MODE_FULL,
+                automatedTradingOff=self.mt.terminal_info().trade_allowed is False,
+            )
+            return dict(
+                mode="DEMO",
+                readOnly=True,
+                executionEnabled=False,
+                capturedAt=spec["capturedAt"],
+                specVersion=spec["version"],
+                checks=checks,
+            )
         if kind == "instruments":
             if (
                 not 0 <= info.digits <= 10

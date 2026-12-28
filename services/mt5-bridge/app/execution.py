@@ -33,6 +33,31 @@ REJECT = {
 }
 
 
+def deal_record(d: Any) -> dict[str, Any]:
+    """Stable broker facts shared by interval and position lookups."""
+    if any(
+        type(value) is not int or value <= 0
+        for value in (d.ticket, d.order, d.position_id, d.time_msc)
+    ):
+        raise ValueError("Invalid deal identity")
+    return dict(
+        ticket=d.ticket,
+        order=d.order,
+        at=d.time_msc,
+        entry=d.entry,
+        positionId=d.position_id,
+        symbol=d.symbol,
+        side=d.type,
+        magic=d.magic,
+        volume=number(d.volume),
+        price=number(d.price),
+        commission=number(d.commission, False),
+        fee=number(d.fee, False),
+        swap=number(d.swap, False),
+        profit=number(d.profit, False),
+    )
+
+
 class DemoExecutor:
     def __init__(self, reader: DemoReads, policy: Policy, path: Path, key: bytes):
         if len(key) != 32 or not path.is_absolute():
@@ -301,6 +326,20 @@ class DemoExecutor:
     def _reconcile(self, i: Intent, prior: dict[str, Any]) -> dict[str, Any]:
         if prior["state"] in ("REJECTED", "CANCELLED", "CLOSED"):
             return prior
+        # Protection is an observation of the current position. The prior
+        # snapshot remains in the immutable event log, never as a fresh check.
+        prior = {
+            k: v
+            for k, v in prior.items()
+            if k
+            not in (
+                "positionTicket",
+                "protected",
+                "observedSL",
+                "observedTP",
+                "remainderPending",
+            )
+        }
         try:
             self._account()
             result = self._evidence(i, prior)
@@ -372,20 +411,43 @@ class DemoExecutor:
         ):
             raise ValueError("Unrelated deals")
         history = mt.history_deals_get(position=pid)
-        related = [d for d in history if d.position_id == pid]
-        if len({d.ticket for d in entries}) != len(entries) or len(
-            {d.ticket for d in related}
-        ) != len(related):
-            raise ValueError("Duplicate deal observations")
-        if {d.ticket for d in entries} != {
-            d.ticket for d in related if d.entry == mt.DEAL_ENTRY_IN
-        } or any(
-            d.symbol != i.symbol
-            or d.entry not in (mt.DEAL_ENTRY_IN, mt.DEAL_ENTRY_OUT)
-            or (d.entry == mt.DEAL_ENTRY_OUT and d.type == side)
-            for d in related
+        if history is None or any(d.position_id != pid for d in history):
+            raise ValueError("Unexpected position history")
+        related = sorted(history, key=lambda d: (d.time_msc, d.ticket))
+        interval = [d for d in deals if d.position_id == pid]
+        records = [deal_record(d) for d in related]
+        by_ticket = {row["ticket"]: row for row in records}
+        if (
+            not records
+            or len(by_ticket) != len(records)
+            or len(interval) != len(records)
+            or {d.ticket: deal_record(d) for d in interval} != by_ticket
+            or prior.get("positionId", pid) != pid
         ):
-            raise ValueError("Position history mismatch")
+            raise ValueError("Conflicting deal evidence")
+        for old in prior.get("deals", []):
+            current = by_ticket.get(old["ticket"])
+            if current is None or any(current.get(k) != v for k, v in old.items()):
+                raise ValueError("Previously observed deal changed")
+        opposite = mt.ORDER_TYPE_SELL if i.side == "BUY" else mt.ORDER_TYPE_BUY
+        for d in related:
+            if (
+                d.symbol != i.symbol
+                or d.entry not in (mt.DEAL_ENTRY_IN, mt.DEAL_ENTRY_OUT)
+                or not order.time_setup_msc <= d.time_msc <= self.reader.clock() + 1000
+                or (d.entry == mt.DEAL_ENTRY_IN and d.order != order.ticket)
+                or (
+                    d.entry == mt.DEAL_ENTRY_OUT
+                    and (d.type != opposite or d.order == order.ticket)
+                )
+            ):
+                raise ValueError("Position history mismatch")
+        outstanding = D(0)
+        for d in related:
+            volume = D(number(d.volume))
+            outstanding += volume if d.entry == mt.DEAL_ENTRY_IN else -volume
+            if outstanding < 0:
+                raise ValueError("Exit exceeds confirmed entries")
         fills = sum((D(number(d.volume)) for d in entries), D(0))
         exits = sum(
             (D(number(d.volume)) for d in related if d.entry == mt.DEAL_ENTRY_OUT), D(0)
@@ -394,21 +456,18 @@ class DemoExecutor:
             positionId=pid,
             filled=str(fills),
             remaining=str(fills - exits),
-            deals=[
-                dict(
-                    ticket=d.ticket,
-                    order=d.order,
-                    at=d.time_msc,
-                    entry=d.entry,
-                    volume=number(d.volume),
-                    price=number(d.price),
-                    commission=number(d.commission, False),
-                    fee=number(d.fee, False),
-                    swap=number(d.swap, False),
-                    profit=number(d.profit, False),
-                )
-                for d in related
-            ],
+            deals=records,
+            realizedNet=format(
+                sum(
+                    (
+                        D(row[key])
+                        for row in records
+                        for key in ("profit", "commission", "swap", "fee")
+                    ),
+                    D(0),
+                ),
+                "f",
+            ),
         )
         if (
             fills > D(i.quantity)

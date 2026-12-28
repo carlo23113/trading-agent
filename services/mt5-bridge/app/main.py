@@ -39,7 +39,9 @@ def create_app(reader: DemoReads, token: str) -> FastAPI:
     @app.get("/internal/v1/{kind}")
     def get(
         request: Request,
-        kind: Literal["health", "account", "instruments", "quotes", "bars"],
+        kind: Literal[
+            "health", "account", "instruments", "quotes", "bars", "demo-check"
+        ],
         authorization: Annotated[str, Header()] = "",
         tf: Literal["M5", "M15", "H1", "H4"] = "M5",
         count: Annotated[int, Query(ge=1, le=64)] = 48,
