@@ -23,3 +23,7 @@ Loopback bearer authorization assumes trusted local processes. A compromised ana
 ## Phase 3 additions
 
 Calendar access uses the server-only fixture reader. Limit input sizes and query windows. Recompute policy from linked version payloads and health before returning evidence. Never interpret a filtered list or unverified health as permission to enter. Render source labels as text. Provider hashes protect replay consistency, without proving source authenticity. Before adding a remote source, verify licensing, service authentication, polling limits, source timestamps and independent coverage. The simulated calendar cannot detect unexpected real news.
+
+## Decision service
+
+A compromised model can fabricate IDs, request forbidden operations or consume budget. Only the authenticated worker supplies a bounded frozen context. Exclude raw headlines and account identifiers. Constrain numeric facts and summaries, authorize exact tool arguments, disable parallel calls and validate candidate binding, evidence and tool hashes again in the worker. Journal hashes and fixed summaries only. Errors fail closed to WAIT. The local worker token is a trust boundary. Context digests identify content and provide no authentication. A stolen token could incur costs with paid configuration. Keep mock defaults and isolate the analysis process and provider credential. See the [decision runbook](../runbooks/decisions.md).

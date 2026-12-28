@@ -21,10 +21,28 @@ test("paused read-only stack", async ({ page, request }) => {
   await page.goto("http://127.0.0.1:3300");
   await expect(async () => {
     await page.reload();
+    await expect(
+      page
+        .getByText("Model skipped · Deterministic check", { exact: true })
+        .first(),
+    ).toBeVisible({ timeout: 1000 });
     await expect(page.getByText("No setup", { exact: true })).toBeVisible({
       timeout: 1000,
     });
   }).toPass({ timeout: 30000 });
+  const journal = page.getByRole("article", { name: "Decision journal" });
+  await expect(
+    journal.getByText("WAIT", { exact: true }).first(),
+  ).toBeVisible();
+  await expect(
+    journal.getByText("NEWS RISK", { exact: true }).first(),
+  ).toBeVisible();
+  await expect(
+    journal.getByText("Model calls 0", { exact: true }).first(),
+  ).toBeVisible();
+  expect(
+    (await request.get(`${api}/accounts/paper-1/decisions`)).status(),
+  ).toBe(401);
   const panel = page.getByRole("article", { name: "Strategy evidence" });
   await expect(panel.getByText("+0.0946")).toBeVisible();
   await expect(panel.getByText("-0.0689")).toBeVisible();
@@ -175,6 +193,41 @@ test("snapshot links exactly the observed releases and protects revision history
     await expect(
       db.query("UPDATE economic_event_versions SET actual=actual WHERE id=$1", [
         rows[0].id,
+      ]),
+    ).rejects.toThrow("Immutable market data");
+  } finally {
+    await db.query("ROLLBACK");
+    await db.end();
+  }
+});
+
+test("blackout records an immutable WAIT without provider or tool activity", async () => {
+  startup();
+  const db = new Client({ connectionString: process.env.DATABASE_URL });
+  await db.connect();
+  try {
+    const snapshot = replay().snapshotId;
+    const query = `SELECT d.id,d.action,d."candidateId",d."reasonCode",r.status,r."modelCalls",(SELECT count(*)::int FROM llm_tool_calls WHERE "runId"=r.id) AS tools FROM trade_decisions d JOIN analysis_runs r ON r.id=d."runId" WHERE r."snapshotHash"=$1`;
+    await expect
+      .poll(async () => (await db.query(query, [snapshot])).rowCount, {
+        timeout: 15000,
+      })
+      .toBe(1);
+    const {
+      rows: [entry],
+    } = await db.query(query, [snapshot]);
+    expect(entry).toMatchObject({
+      action: "WAIT",
+      candidateId: null,
+      reasonCode: "NEWS_RISK",
+      status: "SKIPPED",
+      modelCalls: 0,
+      tools: 0,
+    });
+    await db.query("BEGIN");
+    await expect(
+      db.query("UPDATE trade_decisions SET summary=summary WHERE id=$1", [
+        entry.id,
       ]),
     ).rejects.toThrow("Immutable market data");
   } finally {

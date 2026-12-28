@@ -12,7 +12,7 @@ const schema = z.object({
   EXECUTION_ADAPTER: z.literal("SIMULATOR"),
   MARKET_DATA_ADAPTER: z.literal("FIXTURE"),
   CALENDAR_PROVIDER: z.literal("FIXTURE"),
-  LLM_PROVIDER: z.literal("MOCK"),
+  LLM_PROVIDER: z.enum(["MOCK", "OPENAI"]),
   NOTIFICATIONS_ENABLED: z.literal("false"),
   POSTGRES_PASSWORD: z.string().regex(/^[a-f0-9]{64}$/),
   DATABASE_URL: z.string(),
@@ -26,6 +26,7 @@ export function validate(env: NodeJS.ProcessEnv) {
         result.error.issues.map((i) => i.path.join(".")).join(", "),
     );
   const e = result.data;
+  modelSettings(env);
   if (
     e.DATABASE_URL !==
       "postgresql://trader:" +
@@ -45,6 +46,42 @@ export function validate(env: NodeJS.ProcessEnv) {
   } as const);
 }
 export function startup() {
-  config({ quiet: true });
+  if (config({ quiet: true }).parsed?.OPENAI_API_KEY)
+    throw Error("Keep provider credentials outside .env");
   return validate(process.env);
+}
+
+export function modelSettings(env: NodeJS.ProcessEnv = process.env) {
+  const parsed = z
+    .object({
+      LLM_PROVIDER: z.enum(["MOCK", "OPENAI"]),
+      LLM_MODEL: z.string().default("mock-selector-v1"),
+      LLM_ALLOW_PAID: z.enum(["true", "false"]).default("false"),
+      LLM_TIMEOUT_MS: z
+        .string()
+        .regex(/^[1-9]\d{0,4}$/)
+        .transform(Number)
+        .pipe(z.number().max(10000))
+        .default(10000),
+      LLM_MAX_TOOL_CALLS: z
+        .string()
+        .regex(/^[1-5]$/)
+        .transform(Number)
+        .default(5),
+    })
+    .safeParse(env);
+  if (!parsed.success) throw Error("Invalid model settings");
+  const e = parsed.data;
+  const paid = e.LLM_PROVIDER === "OPENAI";
+  if (
+    paid
+      ? e.LLM_MODEL !== "gpt-5.4-mini-2026-03-17" ||
+        e.LLM_ALLOW_PAID !== "true" ||
+        env.FIXTURE_E2E === "1" ||
+        env.CI === "true"
+      : e.LLM_ALLOW_PAID !== "false" ||
+        !["", "mock-selector-v1"].includes(e.LLM_MODEL)
+  )
+    throw Error("Invalid model opt-in or pin");
+  return { ...e, LLM_MODEL: e.LLM_MODEL || "mock-selector-v1" };
 }

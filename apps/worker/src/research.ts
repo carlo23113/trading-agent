@@ -1,3 +1,6 @@
+import { modelSettings } from "../../../packages/config";
+import { recordDecision } from "../../../packages/storage/decisions";
+import { select } from "../../../packages/trading-domain/decisions";
 import { readCalendar } from "../../../packages/storage/calendar";
 import { latest } from "../../../packages/storage/market";
 import { persist } from "../../../packages/storage/research";
@@ -25,6 +28,29 @@ export async function evaluateReplay() {
   });
   if (!response.ok) throw Error("Analysis unavailable");
   const result = await persist(view, await response.json());
+  const limits = modelSettings();
+  await recordDecision(view, result, limits.LLM_MODEL, () =>
+    select(
+      view,
+      result,
+      calendar,
+      async (context, timeoutMs) => {
+        const decision = await fetch(`${origin}/internal/v1/decide`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify(context),
+          redirect: "error",
+          signal: AbortSignal.timeout(timeoutMs),
+        });
+        if (!decision.ok) throw Error("Decision service unavailable");
+        return decision.json();
+      },
+      limits,
+    ),
+  );
   console.info(
     JSON.stringify({
       service: "worker",

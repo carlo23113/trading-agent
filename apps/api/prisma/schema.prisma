@@ -73,21 +73,22 @@ model AccountSnapshot {
 }
 
 model Snapshot {
-  revision    Int                  @default(1)
-  macroHash   String?
-  macro       MacroSnapshot?       @relation(fields: [macroHash], references: [hash])
-  evaluations StrategyEvaluation[]
-  id          String               @id @default(uuid()) @db.Uuid
-  feed        String
-  asOf        DateTime             @db.Timestamptz(6)
-  hash        String               @unique
-  quoteHash   String
-  specHash    String
-  accountHash String
-  quote       Quote                @relation(fields: [quoteHash], references: [hash])
-  spec        Instrument           @relation(fields: [specHash], references: [hash])
-  account     AccountSnapshot      @relation(fields: [accountHash], references: [hash])
-  payload     Json
+  analysisRuns AnalysisRun[]
+  revision     Int                  @default(1)
+  macroHash    String?
+  macro        MacroSnapshot?       @relation(fields: [macroHash], references: [hash])
+  evaluations  StrategyEvaluation[]
+  id           String               @id @default(uuid()) @db.Uuid
+  feed         String
+  asOf         DateTime             @db.Timestamptz(6)
+  hash         String               @unique
+  quoteHash    String
+  specHash     String
+  accountHash  String
+  quote        Quote                @relation(fields: [quoteHash], references: [hash])
+  spec         Instrument           @relation(fields: [specHash], references: [hash])
+  account      AccountSnapshot      @relation(fields: [accountHash], references: [hash])
+  payload      Json
 
   @@unique([feed, asOf, revision])
   @@map("market_snapshots")
@@ -123,6 +124,7 @@ model StrategyEvaluation {
 }
 
 model StrategyCandidate {
+  decisions    TradeDecision[]
   id           String             @id @default(uuid()) @db.Uuid
   evaluationId String             @db.Uuid
   evaluation   StrategyEvaluation @relation(fields: [evaluationId], references: [id])
@@ -198,4 +200,58 @@ model MacroLink {
 
   @@id([macroId, versionId])
   @@map("macro_event_versions")
+}
+
+model AnalysisRun {
+  id              String         @id @default(uuid()) @db.Uuid
+  runKey          String         @unique
+  snapshotHash    String
+  snapshot        Snapshot       @relation(fields: [snapshotHash], references: [hash])
+  promptVersion   String
+  schemaVersion   String
+  modelId         String
+  status          String
+  errorCode       String?
+  modelCalls      Int
+  inputTokens     Int
+  outputTokens    Int
+  costEstimateUsd Decimal?       @db.Decimal(24, 10)
+  startedAt       DateTime       @db.Timestamptz(6)
+  finishedAt      DateTime       @db.Timestamptz(6)
+  latencyMs       Int
+  tools           LlmToolCall[]
+  decision        TradeDecision?
+
+  @@map("analysis_runs")
+}
+
+model LlmToolCall {
+  id         String      @id @default(uuid()) @db.Uuid
+  runId      String      @db.Uuid
+  run        AnalysisRun @relation(fields: [runId], references: [id])
+  ordinal    Int
+  toolName   String
+  argsHash   String
+  resultHash String
+  latencyMs  Int
+
+  @@unique([runId, ordinal])
+  @@map("llm_tool_calls")
+}
+
+model TradeDecision {
+  id               String             @id @default(uuid()) @db.Uuid
+  runId            String             @unique @db.Uuid
+  run              AnalysisRun        @relation(fields: [runId], references: [id])
+  candidateId      String?            @db.Uuid
+  candidate        StrategyCandidate? @relation(fields: [candidateId], references: [id])
+  action           String
+  reasonCode       String
+  summary          String
+  evidence         Json
+  validationStatus String
+  createdAt        DateTime           @default(now()) @db.Timestamptz(6)
+
+  @@index([createdAt(sort: Desc), id(sort: Desc)])
+  @@map("trade_decisions")
 }

@@ -1,3 +1,4 @@
+import { DecisionPage } from "../packages/contracts/decisions";
 import { CalendarReport } from "../packages/contracts/calendar";
 import { writeFileSync } from "node:fs";
 import { z } from "zod";
@@ -25,11 +26,35 @@ const health = z.strictObject({
 });
 save("openapi", {
   openapi: "3.1.0",
-  info: { title: "PAPER research", version: "1.2.0" },
+  info: { title: "PAPER research", version: "1.3.0" },
   components: {
     securitySchemes: { reader: { type: "http", scheme: "bearer" } },
   },
   paths: {
+    "/api/v1/accounts/{id}/decisions": {
+      get: {
+        security: [{ reader: [] }],
+        parameters: [
+          {
+            name: "id",
+            in: "path",
+            required: true,
+            schema: { type: "string", enum: ["paper-1"] },
+          },
+          {
+            name: "limit",
+            in: "query",
+            schema: { type: "integer", minimum: 1, maximum: 25 },
+          },
+          {
+            name: "cursor",
+            in: "query",
+            schema: { type: "string", format: "uuid" },
+          },
+        ],
+        responses: { 200: response(z.toJSONSchema(DecisionPage)) },
+      },
+    },
     "/api/v1/calendar": {
       get: {
         security: [{ reader: [] }],

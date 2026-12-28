@@ -13,6 +13,7 @@ const { data } = await useAsyncData("probes", async () => {
       replay: null,
       lag: 0,
       calendar: null,
+      journal: null,
       issue: "Service unavailable",
     };
   const api = createClient<paths>({ baseUrl: origin, redirect: "error" });
@@ -60,6 +61,15 @@ const { data } = await useAsyncData("probes", async () => {
         })
         .catch(() => null)
     : null;
+  const journal = replay
+    ? await api
+        .GET("/api/v1/accounts/{id}/decisions", {
+          params: { path: { id: "paper-1" }, query: { limit: 10 } },
+          headers: { Authorization: "Bearer " + process.env.MARKET_READ_TOKEN },
+          signal: AbortSignal.timeout(4000),
+        })
+        .catch(() => null)
+    : null;
   const report = calendar?.data;
   const issue = !online
     ? "API unavailable. Check the local services."
@@ -68,6 +78,7 @@ const { data } = await useAsyncData("probes", async () => {
       ? "Restart the full development stack with npm run dev to load the current API and reader token."
       : "Check migrations and run pnpm db:seed:fixtures.";
   return {
+    journal: journal?.data ?? null,
     calendar:
       report &&
       report.source === "SIMULATED" &&
@@ -136,6 +147,11 @@ const { data } = await useAsyncData("probes", async () => {
     <p v-else-if="data?.replay" role="status">
       Strategy evidence unavailable. Refresh after the worker finishes.
     </p>
+    <DecisionJournal
+      v-if="data?.replay"
+      :page="data.journal"
+      :snapshot-id="data.replay.snapshot.id"
+    />
     <dl>
       <div>
         <dt>Control plane</dt>

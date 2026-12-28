@@ -7,7 +7,10 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
-from .models import MarketSnapshot
+from .llm.decision import decide
+from .llm.provider import configured
+from .llm.tools import Context
+from .models import MarketSnapshot, digest
 from .strategies import analyze
 
 for key, choices in {
@@ -20,6 +23,12 @@ for key, choices in {
 }.items():
     if os.getenv(key, choices[0]) not in choices:
         raise RuntimeError(f"Unsupported {key}")
+
+provider = configured()
+timeout_ms = int(os.getenv("LLM_TIMEOUT_MS", "10000"))
+max_calls = int(os.getenv("LLM_MAX_TOOL_CALLS", "5"))
+if not 1 <= timeout_ms <= 10000 or not 1 <= max_calls <= 5:
+    raise RuntimeError("Invalid model bounds")
 
 app = FastAPI(openapi_url=None, docs_url=None, redoc_url=None)
 
@@ -40,6 +49,7 @@ def ready() -> dict[str, bool]:
     return {"ready": True}
 
 
+@app.post("/internal/v1/decide")
 @app.post("/internal/v1/analyze")
 async def evaluate(request: Request) -> JSONResponse:
     def reject(status: int, message: str) -> JSONResponse:
@@ -69,6 +79,12 @@ async def evaluate(request: Request) -> JSONResponse:
             return reject(413, "Snapshot exceeds 256 KiB")
         data.extend(chunk)
     try:
+        if request.url.path == "/internal/v1/decide":
+            ctx = Context.model_validate_json(data)
+            if ctx.runId != digest(ctx.model_dump(mode="json", exclude={"runId"})):
+                return reject(422, "Run mismatch")
+            result = await decide(ctx, provider, timeout_ms, max_calls)
+            return JSONResponse(result.model_dump(mode="json"))
         snapshot = MarketSnapshot.model_validate_json(data)
         return JSONResponse(analyze(snapshot).model_dump(mode="json"))
     except (ValueError, ArithmeticError):

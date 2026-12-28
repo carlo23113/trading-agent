@@ -4,6 +4,92 @@
  */
 
 export interface paths {
+    "/api/v1/accounts/{id}/decisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    limit?: number;
+                    cursor?: string;
+                };
+                header?: never;
+                path: {
+                    id: "paper-1";
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Process status */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items: {
+                                runId: string;
+                                /** @enum {string} */
+                                modelId: "mock-selector-v1" | "gpt-5.4-mini-2026-03-17" | "none";
+                                /** @constant */
+                                schemaVersion: "1.0.0";
+                                /** @constant */
+                                promptVersion: "1.0.0";
+                                decision: {
+                                    /** @enum {string} */
+                                    action: "SELECT" | "WAIT";
+                                    snapshotId: string;
+                                    candidateId: string | null;
+                                    evidenceIds: string[];
+                                    /** @enum {string} */
+                                    reasonCode: "SETUP_ELIGIBLE" | "NO_SETUP" | "CONFLICT" | "DATA_UNAVAILABLE" | "NEWS_RISK";
+                                    summary: string;
+                                };
+                                errorCode: ("INVALID_LIMITS" | "INELIGIBLE" | "EXPIRED" | "TIMEOUT" | "INVALID_USAGE" | "TOKEN_LIMIT" | "REFUSAL" | "FORBIDDEN_TOOL" | "REPEATED_TOOL" | "RESPONSE_LIMIT" | "TOOL_LIMIT" | "INVALID_RESPONSE" | "PROVIDER_FAILURE" | "SERVICE_UNAVAILABLE" | "VALIDATION_FAILED") | null;
+                                calls: {
+                                    /** @enum {string} */
+                                    toolName: "get_market_snapshot" | "get_strategy_candidates" | "get_macro_context" | "get_exposure_summary" | "get_strategy_stats" | "submit_decision";
+                                    argsHash: string;
+                                    resultHash: string;
+                                    latencyMs: number;
+                                }[];
+                                modelCalls: number;
+                                inputTokens: number;
+                                outputTokens: number;
+                                costEstimateUsd: string | null;
+                                /** Format: uuid */
+                                id: string;
+                                /** @enum {string} */
+                                status: "VALIDATED" | "SKIPPED" | "FALLBACK";
+                                /** Format: date-time */
+                                createdAt: string;
+                                /** Format: date-time */
+                                asOf: string;
+                                latencyMs: number;
+                                /** @constant */
+                                source: "SIMULATED";
+                                /** @constant */
+                                mode: "PAPER";
+                            }[];
+                            nextCursor: string | null;
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/calendar": {
         parameters: {
             query?: never;

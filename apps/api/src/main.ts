@@ -1,3 +1,4 @@
+import { DecisionsController } from "./decisions";
 import { CalendarController } from "./calendar";
 import { MarketController } from "./market";
 import "reflect-metadata";
@@ -88,7 +89,14 @@ class Health {
     }
   }
 }
-@Module({ controllers: [Health, MarketController, CalendarController] })
+@Module({
+  controllers: [
+    Health,
+    MarketController,
+    CalendarController,
+    DecisionsController,
+  ],
+})
 class Api {}
 async function main() {
   const app = await NestFactory.create(Api, {
@@ -117,7 +125,8 @@ async function main() {
     if (
       (req.url.includes("?") &&
         !req.path.startsWith("/api/v1/market/") &&
-        req.path !== "/api/v1/calendar") ||
+        req.path !== "/api/v1/calendar" &&
+        req.path !== "/api/v1/accounts/paper-1/decisions") ||
       req.headers["transfer-encoding"] ||
       Number(req.headers["content-length"] ?? 0) !== 0
     )
