@@ -402,3 +402,22 @@ model DemoBea {
 
   @@map("demo_bea")
 }
+
+model DemoReviewAttempt {
+  snapshotId String @id @map("snapshot_id")
+  candle DateTime @db.Timestamptz(3)
+  triggerKind String @map("trigger_kind")
+  reservedAt DateTime @default(dbgenerated("clock_timestamp()")) @map("reserved_at") @db.Timestamptz(3)
+  reservedMicro Int @map("reserved_micro")
+  @@unique([candle, triggerKind])
+  @@index([reservedAt(sort: Desc)], map: "demo_review_time")
+  @@map("demo_review_attempt")
+}
+
+model DemoReviewResult {
+  snapshotId String @id @map("snapshot_id")
+  summary Json
+  chargedMicro Int @map("charged_micro")
+  finishedAt DateTime @default(dbgenerated("clock_timestamp()")) @map("finished_at") @db.Timestamptz(3)
+  @@map("demo_review_result")
+}

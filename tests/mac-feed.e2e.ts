@@ -73,6 +73,20 @@ test("moves from historical replay to read-only demo data and labels feed loss",
         ? {
             feed: { ...feed, timeMs: Date.now() },
             research,
+            auto: {
+              limitMicro: 500000,
+              usedMicro: 492,
+              entries: [
+                {
+                  candle: new Date(now).toISOString(),
+                  trigger: "M5",
+                  status: "COMPLETED",
+                  focus: "TREND_ALIGNMENT",
+                  costMicro: 492,
+                  reason: "NO_PULLBACK",
+                },
+              ],
+            },
             bea: {
               sourceUrl:
                 "https://www.bea.gov/news/schedule/ics/online-calendar-subscription.ics",
@@ -106,6 +120,11 @@ test("moves from historical replay to read-only demo data and labels feed loss",
     page.getByRole("article", { name: "Decision journal" }),
   ).toHaveCount(0);
   await expect(page.getByText("Mock AI review · WAIT")).toBeVisible();
+  const history = page.getByRole("region", {
+    name: "Automatic review history",
+  });
+  await expect(history).toContainText("H1 and H4 trends agree.");
+  await expect(history).toContainText("0.000492 / 0.50");
   await expect(
     page.getByRole("region", { name: "BEA calendar" }),
   ).toContainText("Active");

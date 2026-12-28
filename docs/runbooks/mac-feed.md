@@ -48,3 +48,13 @@ On the next uncached report with two supported facts, the analysis process may m
 ## One-time terminal review
 
 With a fresh demo feed, run `npm run demo:review` from a second local terminal. The command requires interactive confirmation for one potentially billable request. Enter the key only at the hidden prompt or supply it from a secret manager using OPENAI_API_KEY. Never paste a key into chat, source files or .env. A fresh snapshot is read after confirmation. The terminal displays the outcome. No dashboard restart or configuration changes are needed. Each invocation requires new confirmation. A timeout can still incur charges. This command never retries.
+
+## Automatic reviews
+
+Apply `pnpm db:migrate:dev` once. Start or restart `npm run dev` with the default mock provider. Confirm fresh demo quotes. From a second local terminal in the project root run `npm run demo:auto`. Read the recurring charge prompt and type YES to opt in. Enter the API key only at the hidden prompt. Leave this terminal open. Ctrl+C stops the monitor independently of the dashboard. No key is saved by the command. The monitor does not restart itself.
+
+The monitor checks every three seconds. A fresh export and a verified local report in the first minute after M5 close are required. A setup on that close takes priority over the scheduled review. A later correction revealing a setup can trigger one additional review during that minute. Repeated polls, restarts and multiple monitors share database deduplication. There is no catch-up billing. Insufficient trend or range evidence skips inference. The existing strict descriptive highlight selects a supported observation. The dashboard translates the label into a sentence alongside the strategy reason. The decision remains WAIT.
+
+Automatic reviews share an estimated USD 0.50 daily limit reset at midnight Asia/Manila. Manual and other applications' requests are separate. Each attempt reserves USD 0.013440 before provider access using 16,384 input and 256 output tokens at [GPT-5.4 mini standard rates](https://developers.openai.com/api/docs/models/gpt-5.4-mini). A successful result replaces that reservation with a conservative estimate rounded up to the nearest microdollar. Unknown or failed calls retain their reservation. PENDING can indicate interruption. A provider failure stops the monitor. Inspect the terminal before starting again. No automatic retry is issued. The local ledger cannot enforce a provider account limit or predict price changes. Check provider limits separately.
+
+The demo dashboard shows up to ten recent historical entries while the demo chart is available. The local database retains the append-only attempts and outcomes. No entry authorizes trading.

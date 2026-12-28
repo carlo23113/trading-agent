@@ -1,5 +1,9 @@
 import { Bea } from "../packages/contracts/bea";
-import { DemoChart, DemoResearch } from "../packages/contracts/mac-feed";
+import {
+  AutoJournal,
+  DemoChart,
+  DemoResearch,
+} from "../packages/contracts/mac-feed";
 import { Summary, Trades } from "../packages/contracts/backtests";
 import { RiskStatus } from "../packages/contracts/risk";
 import { DecisionPage } from "../packages/contracts/decisions";
@@ -43,6 +47,7 @@ save("openapi", {
             z.toJSONSchema(
               z.strictObject({
                 feed: DemoChart.nullable(),
+                auto: AutoJournal.nullable().optional(),
                 bea: Bea.nullable().optional(),
                 research: DemoResearch.nullable().optional(),
               }),

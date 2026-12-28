@@ -158,3 +158,23 @@ export const DemoResearch = z.strictObject({
     h4: bias,
   }),
 });
+
+export const AutoJournal = z.strictObject({
+  limitMicro: z.literal(500000),
+  usedMicro: z.int().nonnegative(),
+  entries: z
+    .array(
+      z.strictObject({
+        candle: z.iso.datetime(),
+        trigger: z.enum(["M5", "SETUP"]),
+        status: z.enum(["PENDING", "COMPLETED", "INSUFFICIENT", "FAILED"]),
+        focus: DemoResearch.shape.summary
+          .unwrap()
+          .shape.highlight.unwrap()
+          .shape.focus.nullable(),
+        costMicro: z.int().nonnegative(),
+        reason: Analysis.shape.reason,
+      }),
+    )
+    .max(10),
+});

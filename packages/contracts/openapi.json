@@ -168,6 +168,108 @@
                         }
                       ]
                     },
+                    "auto": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "limitMicro": {
+                              "type": "number",
+                              "const": 500000
+                            },
+                            "usedMicro": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "entries": {
+                              "maxItems": 10,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "candle": {
+                                    "type": "string",
+                                    "format": "date-time",
+                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                  },
+                                  "trigger": {
+                                    "type": "string",
+                                    "enum": [
+                                      "M5",
+                                      "SETUP"
+                                    ]
+                                  },
+                                  "status": {
+                                    "type": "string",
+                                    "enum": [
+                                      "PENDING",
+                                      "COMPLETED",
+                                      "INSUFFICIENT",
+                                      "FAILED"
+                                    ]
+                                  },
+                                  "focus": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "enum": [
+                                          "TREND_ALIGNMENT",
+                                          "TREND_CONFLICT",
+                                          "WIDER_RANGE",
+                                          "NARROWER_RANGE"
+                                        ]
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "costMicro": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "reason": {
+                                    "type": "string",
+                                    "enum": [
+                                      "WARMUP",
+                                      "SESSION_CLOSED",
+                                      "BIAS_CONFLICT",
+                                      "NO_PULLBACK",
+                                      "NO_TRIGGER",
+                                      "NO_SWING",
+                                      "SWING_BREAK",
+                                      "EXPIRED",
+                                      "INVALID_GEOMETRY",
+                                      "SETUP"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "candle",
+                                  "trigger",
+                                  "status",
+                                  "focus",
+                                  "costMicro",
+                                  "reason"
+                                ],
+                                "additionalProperties": false
+                              }
+                            }
+                          },
+                          "required": [
+                            "limitMicro",
+                            "usedMicro",
+                            "entries"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "bea": {
                       "anyOf": [
                         {

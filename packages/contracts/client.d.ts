@@ -55,6 +55,23 @@ export interface paths {
                                     }[];
                                 };
                             } | null;
+                            auto?: {
+                                /** @constant */
+                                limitMicro: 500000;
+                                usedMicro: number;
+                                entries: {
+                                    /** Format: date-time */
+                                    candle: string;
+                                    /** @enum {string} */
+                                    trigger: "M5" | "SETUP";
+                                    /** @enum {string} */
+                                    status: "PENDING" | "COMPLETED" | "INSUFFICIENT" | "FAILED";
+                                    focus: ("TREND_ALIGNMENT" | "TREND_CONFLICT" | "WIDER_RANGE" | "NARROWER_RANGE") | null;
+                                    costMicro: number;
+                                    /** @enum {string} */
+                                    reason: "WARMUP" | "SESSION_CLOSED" | "BIAS_CONFLICT" | "NO_PULLBACK" | "NO_TRIGGER" | "NO_SWING" | "SWING_BREAK" | "EXPIRED" | "INVALID_GEOMETRY" | "SETUP";
+                                }[];
+                            } | null;
                             bea?: {
                                 /** @constant */
                                 provider: "BEA";

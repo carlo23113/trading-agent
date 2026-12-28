@@ -120,6 +120,7 @@ const { data } = await useAsyncData("probes", async () => {
 
 type Payload =
   paths["/api/v1/market/demo-chart"]["get"]["responses"][200]["content"]["application/json"];
+const auto = shallowRef<Payload["auto"]>(null);
 const bea = shallowRef<Payload["bea"]>(null);
 const focusText = {
   TREND_ALIGNMENT: "H1 and H4 trends agree.",
@@ -165,6 +166,7 @@ async function poll() {
   ) {
     demo.value = next;
     bea.value = response?.bea ?? null;
+    auto.value = response?.auto ?? null;
     research.value = response?.research ?? null;
     const setup = research.value?.analysis.candidates[0];
     if (setup) {
@@ -252,6 +254,37 @@ onBeforeUnmount(() => {
         Demo data only · Execution disabled · Historical times use the current
         broker UTC offset.
       </p>
+      <section v-if="auto" aria-label="Automatic review history">
+        <h2>Automatic OpenAI reviews</h2>
+        <p>
+          Estimated usage including reservations · USD
+          {{ (auto.usedMicro / 1000000).toFixed(6) }} /
+          {{ (auto.limitMicro / 1000000).toFixed(2) }} · Resets at midnight
+          Manila time
+        </p>
+        <p v-if="auto.usedMicro + 13440 > auto.limitMicro">
+          Daily budget too low for another review.
+        </p>
+        <p v-if="!auto.entries.length">
+          No automatic reviews yet. Start <code>npm run demo:auto</code> in a
+          separate terminal.
+        </p>
+        <template v-else>
+          <p>Last 10 observations · Historical only · All decisions WAIT</p>
+          <p v-for="entry in auto.entries" :key="entry.candle + entry.trigger">
+            <strong
+              >{{ releaseTime(entry.candle) }}
+              {{ scheduleZone === "UTC" ? "UTC" : "PHT" }} ·
+              {{ entry.trigger }} · {{ entry.status }}</strong
+            >
+            <br />{{
+              entry.focus ? focusText[entry.focus] : "No verified highlight."
+            }}
+            Strategy · {{ entry.reason.replaceAll("_", " ") }} · USD
+            {{ (entry.costMicro / 1000000).toFixed(6) }}
+          </p>
+        </template>
+      </section>
       <section v-if="fresh" aria-label="BEA calendar">
         <h2>BEA · USD releases</h2>
         <template v-if="bea">
@@ -345,7 +378,7 @@ onBeforeUnmount(() => {
             Waiting for enough consecutive candles with distinct ranges.
           </p>
         </section>
-        <p v-if="research.summary">
+        <p v-if="research.summary && research.summary.status !== 'DISABLED'">
           OpenAI highlight · {{ research.summary.status }}
           <span v-if="research.summary.highlight">{{
             focusText[research.summary.highlight.focus]

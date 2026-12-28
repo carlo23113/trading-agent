@@ -255,3 +255,73 @@ def test_limit_hint(code, expected):
     )
     assert expected in hint
     assert "private-data" not in hint
+
+
+def test_automatic_monitor_isolates_key_and_validates_output(monkeypatch):
+    import io
+    import httpx
+    import json
+    from app import auto_review
+    from app.llm.provider import Responses
+
+    body = sample()
+    for bar in body["series"]["M5"][::2]:
+        bar["high"] = str(int(bar["high"]) + 3)
+    sid = digest(body)
+    stream = io.StringIO(json.dumps(dict(**body, snapshotId=sid)) + "\n")
+    reply = io.StringIO()
+    calls = []
+
+    def respond(request):
+        calls.append(request)
+        return httpx.Response(
+            200,
+            json=dict(
+                status="completed",
+                usage=dict(input_tokens=289, output_tokens=61),
+                output=[
+                    dict(
+                        type="function_call",
+                        name="highlight_fact",
+                        arguments=json.dumps(
+                            dict(snapshotId=sid, focus="TREND_ALIGNMENT")
+                        ),
+                    )
+                ],
+            ),
+        )
+
+    class Worker:
+        stdin = reply
+        stdout = stream
+
+        def __init__(self, *args, **kwargs):
+            assert "OPENAI_API_KEY" not in kwargs["env"]
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            pass
+
+        def wait(self):
+            return 0
+
+        def poll(self):
+            return 0
+
+    monkeypatch.setattr(auto_review.sys.stdin, "isatty", lambda: True)
+    monkeypatch.setattr(auto_review, "time", lambda: 1798459501)
+    monkeypatch.setattr("builtins.input", lambda _: "YES")
+    monkeypatch.setattr(auto_review.subprocess, "Popen", Worker)
+    monkeypatch.setattr(
+        auto_review,
+        "configured",
+        lambda: Responses("synthetic", httpx.MockTransport(respond)),
+    )
+    monkeypatch.setattr(auto_review.os, "environ", {"OPENAI_API_KEY": "synthetic"})
+    assert auto_review.main() == 0
+    assert len(calls) == 1
+    ready, result = reply.getvalue().splitlines()
+    assert ready == "READY" and json.loads(result)["highlight"]["snapshotId"] == sid
+    assert "synthetic" not in reply.getvalue()
