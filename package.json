@@ -9,6 +9,7 @@
     "@nestjs/common": "11.2.15",
     "@nestjs/core": "11.2.15",
     "@nestjs/platform-express": "11.2.15",
+    "@simplewebauthn/server": "14.2.1",
     "decimal.js": "10.6.0",
     "dotenv": "18.0.10",
     "express-rate-limit": "8.7.6",
