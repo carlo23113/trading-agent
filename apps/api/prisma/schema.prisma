@@ -445,3 +445,13 @@ model DemoReservationEvent {
   @@index([account, seq(sort: Desc)], map: "demo_latest_reservation")
   @@map("demo_reservation_events")
 }
+
+model OwnerChallenge {
+  id String @id
+  ceremony String
+  challenge String @unique
+  binding String
+  expiresAt DateTime @default(dbgenerated("(clock_timestamp() + '00:01:00'::interval)")) @map("expires_at") @db.Timestamptz
+  consumedAt DateTime? @map("consumed_at") @db.Timestamptz
+  @@map("owner_challenges")
+}
