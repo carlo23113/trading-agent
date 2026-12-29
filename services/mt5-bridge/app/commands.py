@@ -53,7 +53,7 @@ class Intent(Strict):
     mode: Literal["DEMO"]
     accountId: Literal["demo-1"]
     identityHash: Hash
-    symbol: Literal["XAUUSD", "XAUUSD.demo"]
+    symbol: Literal["XAUUSD", "XAUUSD.demo", "XAUUSDm"]
     operation: Literal["OPEN"]
     intentId: Hash
     snapshotId: Hash

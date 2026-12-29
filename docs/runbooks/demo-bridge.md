@@ -39,7 +39,7 @@ Only after preparing the separate **read-only** environment, run
 The equivalent Python command is `.\.venv\Scripts\python.exe -m app.windows_check`. It checks installed package metadata, file presence and settings without importing the terminal module. It prints booleans only. A missing setting returns a failing exit code. The diagnostic always reports brokerVerified and executionEnabled as false.
 
 - Keep TRADING_MODE set to DEMO, MT5_READ_ONLY true, ALLOW_LIVE_TRADING false and LIVE_EXECUTION_COMPILED false.
-- Use separate protected host settings for MT5_EXPECTED_DEMO_ACCOUNT, MT5_EXPECTED_DEMO_SERVER, MT5_SYMBOL and the absolute MT5_TERMINAL_PATH. The reader accepts XAUUSD, XAUUSD.demo and XAUUSDm after exact symbol and XAU/USD metadata checks. The offline executor contract retains its original XAUUSD and XAUUSD.demo allowlist.
+- Use separate protected host settings for MT5_EXPECTED_DEMO_ACCOUNT, MT5_EXPECTED_DEMO_SERVER, MT5_SYMBOL and the absolute MT5_TERMINAL_PATH. The reader accepts XAUUSD, XAUUSD.demo and XAUUSDm after exact symbol and XAU/USD metadata checks. The offline XAUUSDm contract permits synthetic reservations and mock preflight only. The executor rejects XAUUSDm execution even with a valid signed command.
 - BRIDGE_CERT, BRIDGE_KEY and BRIDGE_CLIENT_CA point to distinct local files with restricted permissions. BRIDGE_READER_TOKEN is an independent high-entropy credential. The static check cannot establish certificate validity, key ownership, terminal permissions, broker identity or trading capability.
 - Never set MT5_PASSWORD. Keep identifiers, secrets, certificates and journal files off Git and outside the application environment. Share only sanitized test counts and failed check names.
 

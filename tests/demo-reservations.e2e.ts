@@ -32,7 +32,7 @@ for (const drill of ["race", "stop", "expiry"]) {
           )
         ).rows[0].ms,
       );
-      const { pins, approve } = syntheticApproval(now);
+      const { pins, approve } = syntheticApproval(now, "XAUUSDm");
       await a.query("INSERT INTO demo_authorities VALUES ('demo-1',$1)", [
         pins,
       ]);

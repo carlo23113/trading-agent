@@ -16,7 +16,7 @@ KEY = bytes(range(32))
 
 
 class Rig:
-    def __init__(self, mt: Mock, path: Path):
+    def __init__(self, mt: Mock, path: Path, symbol: str = "XAUUSD.demo"):
         self.mt = mt
         self.path = path
         self.now = NOW
@@ -67,7 +67,7 @@ class Rig:
         mt.history_orders_get.return_value = ()
         self.reader = DemoReads(
             mt,
-            Identity(login=123, mode="DEMO", server="sandbox", symbol="XAUUSD.demo"),
+            Identity(login=123, mode="DEMO", server="sandbox", symbol=symbol),
             lambda: self.now,
         )
         spec = self.reader.read("instruments")
@@ -93,7 +93,7 @@ class Rig:
             mode="DEMO",
             accountId="demo-1",
             identityHash=self.executor.identity,
-            symbol="XAUUSD.demo",
+            symbol=symbol,
             operation="OPEN",
             intentId="1" * 64,
             snapshotId="2" * 64,
@@ -191,11 +191,13 @@ class Rig:
 
 
 @pytest.fixture
-def rig(mt: Mock, tmp_path: Path, monkeypatch):
+def rig(mt: Mock, tmp_path: Path, monkeypatch, request):
     for key in ("MT5_READ_ONLY", "ALLOW_LIVE_TRADING", "LIVE_EXECUTION_COMPILED"):
         monkeypatch.setenv(key, "false")
     monkeypatch.setenv("TRADING_MODE", "DEMO")
-    rig = Rig(mt, tmp_path / "demo.sqlite")
+    symbol = getattr(request, "param", "XAUUSD.demo")
+    mt.symbol_info.return_value.name = symbol
+    rig = Rig(mt, tmp_path / "demo.sqlite", symbol)
     yield rig
     rig.executor.journal.db.close()
 
@@ -306,6 +308,38 @@ def test_no_send(rig: Rig, fault: str):
     with pytest.raises((PermissionError, ValueError)):
         rig.executor.handle(raw, signature, action)
     mt.order_send.assert_not_called()
+
+
+@pytest.mark.parametrize("rig", ["XAUUSDm"], indirect=True)
+def test_suffix_preflight_only(rig: Rig):
+    assert rig.call("preflight")["state"] == "CHECKED"
+    assert rig.mt.order_check.call_args.args[0]["symbol"] == "XAUUSDm"
+    for method in (rig.mt.symbol_info, rig.mt.symbol_info_tick):
+        assert all(call.args == ("XAUUSDm",) for call in method.call_args_list)
+    with pytest.raises(PermissionError, match="preflight only"):
+        rig.call()
+    with pytest.raises(PermissionError, match="Wrong scope"):
+        rig.call("preflight", symbol="XAUUSD")
+    rig.mt.order_check.assert_called_once()
+    rig.mt.order_send.assert_not_called()
+
+
+@pytest.mark.parametrize("rig", ["XAUUSDm"], indirect=True)
+@pytest.mark.parametrize(
+    "change",
+    [
+        dict(name="XAUUSD"),
+        dict(currency_base="XAG"),
+        dict(currency_profit="EUR"),
+        dict(visible=False),
+    ],
+)
+def test_suffix_second_read_mismatch(rig: Rig, change):
+    rig.mt.symbol_info.side_effect = [rig.info, NS(**{**vars(rig.info), **change})]
+    with pytest.raises(PermissionError):
+        rig.call("preflight")
+    rig.mt.order_check.assert_not_called()
+    rig.mt.order_send.assert_not_called()
 
 
 def test_preflight_and_filled_duplicate_ticket_change_close(rig: Rig):

@@ -154,6 +154,12 @@ class DemoExecutor:
         if (
             not isinstance(spec, dict)
             or spec["version"] != p.specVersion
+            or spec["brokerSymbol"] != i.symbol
+            or info is None
+            or info.name != i.symbol
+            or info.visible is not True
+            or info.currency_base != "XAU"
+            or info.currency_profit != "USD"
             or info.currency_margin != "USD"
             or info.trade_mode != mt.SYMBOL_TRADE_MODE_FULL
             or info.trade_exemode != mt.SYMBOL_TRADE_EXECUTION_MARKET
@@ -256,6 +262,8 @@ class DemoExecutor:
                 or i.symbol != self.reader.expected.symbol
             ):
                 raise PermissionError("Wrong scope")
+            if i.symbol == "XAUUSDm" and route != "preflight":
+                raise PermissionError("XAUUSDm preflight only")
             self.journal.consume(cmd)
             previous = self.journal.lookup(i)
             if route == "reconcile":

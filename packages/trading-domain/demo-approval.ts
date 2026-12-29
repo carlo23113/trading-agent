@@ -13,7 +13,7 @@ const binding = {
   accountId: z.literal("demo-1"),
   mode: z.literal("DEMO"),
   identityHash: hash,
-  symbol: z.enum(["XAUUSD", "XAUUSD.demo"]),
+  symbol: z.enum(["XAUUSD", "XAUUSD.demo", "XAUUSDm"]),
   policyHash: hash,
   specVersion: hash,
   magic: z.int().positive().max(2147483647),

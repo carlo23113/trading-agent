@@ -1,14 +1,14 @@
 import { generateKeyPairSync, sign } from "node:crypto";
 import { approvalBytes } from "../packages/trading-domain/demo-approval";
 
-export function syntheticApproval(now: number) {
+export function syntheticApproval(now: number, symbol = "XAUUSD.demo") {
   const owner = generateKeyPairSync("ed25519"),
     risk = generateKeyPairSync("ed25519");
   const scope = {
     mode: "DEMO",
     accountId: "demo-1",
     identityHash: "a".repeat(64),
-    symbol: "XAUUSD.demo",
+    symbol,
     session: "b".repeat(64),
     magic: 8101,
     policyHash: "c".repeat(64),

@@ -32,6 +32,16 @@ it("requires two independent authorities over the exact same terms", () => {
   expect(() => verifyApproval(proof, pins, 2, now)).toThrow();
   expect(() => verifyApproval(proof, pins, 1, now + 5000)).toThrow();
 });
+it("requires the exact pinned broker suffix", () => {
+  const demo = syntheticApproval(now, "XAUUSDm");
+  const proof = demo.approve();
+  expect(verifyApproval(proof, demo.pins, 1, now)).toEqual(proof);
+  for (const symbol of ["XAUUSD", "XAUUSDM", "XAUUSDm.extra"]) {
+    expect(() =>
+      verifyApproval(demo.approve({ symbol }), demo.pins, 1, now),
+    ).toThrow();
+  }
+});
 it.each([
   { mode: "LIVE" },
   { symbol: "XAUUSDm" },
