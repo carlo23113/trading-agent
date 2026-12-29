@@ -1,6 +1,24 @@
 import { expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { parseFeed } from "../packages/contracts/mac-feed";
+import { windowsFeedFolder } from "../packages/storage/mac-feed";
+
+it("restricts WSL to one explicitly selected native terminal folder", () => {
+  const dir =
+    "/mnt/c/Users/Test User/AppData/Roaming/MetaQuotes/Terminal/" +
+    "A".repeat(32) +
+    "/MQL5/Files";
+  expect(windowsFeedFolder(dir)).toBe(dir);
+  for (const path of [
+    "",
+    "/tmp",
+    dir + "/..",
+    dir.replace("Test User", ".."),
+    dir.replace("AAAA", "GGGG"),
+    dir.replace("MQL5", "Common"),
+  ])
+    expect(windowsFeedFolder(path)).toBeNull();
+});
 const now = Date.parse("2026-12-28T12:05:01.100Z");
 function sample() {
   const series = Object.fromEntries(

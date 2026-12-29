@@ -3,12 +3,29 @@ import { AuthGuard } from "../apps/api/src/auth";
 import { expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { parse } from "dotenv";
-import { validate } from "../packages/config";
+import { applicationSettings, validate } from "../packages/config";
 import { contracts } from "../packages/contracts";
 import { fakeBroker, fillObservation } from "../packages/test-fixtures";
 import data from "../packages/test-fixtures/paper.json";
 import { validateDecision } from "../packages/trading-domain";
-const env = parse(readFileSync(".env"));
+const env = applicationSettings(parse(readFileSync(".env")));
+it("keeps the Windows file key out of application settings", () => {
+  const file = { OPENAI_API_KEY: "synthetic" };
+  if (process.platform === "win32")
+    expect(applicationSettings(file)).toEqual({});
+  else expect(() => applicationSettings(file)).toThrow();
+});
+it("isolates the two demo identity fields from the app environment", () => {
+  const fields = {
+    MT5_EXPECTED_DEMO_ACCOUNT: "123",
+    MT5_EXPECTED_DEMO_SERVER: "Synthetic",
+  };
+  expect(applicationSettings(fields)).toEqual({});
+  expect(() => validate({ ...env, ...fields })).toThrow();
+  expect(() =>
+    validate(applicationSettings({ ...env, ...fields, MT5_PASSWORD: "x" })),
+  ).toThrow();
+});
 it("starts paused without execution", () =>
   expect(validate(env)).toEqual({
     mode: "PAPER",

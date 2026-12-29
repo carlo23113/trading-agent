@@ -2,7 +2,7 @@
 
 Use this guide for a fresh installation on a 64-bit Intel or AMD Windows 11 laptop. The dashboard and analysis services run in Ubuntu through Windows Subsystem for Linux (WSL2). MetaTrader 5 (MT5) and its Python bridge run directly on Windows.
 
-**Expected result:** Steps 1–11 start the dashboard in paused PAPER mode. Steps 12–14 prepare optional OpenAI credentials and the Windows demo bridge. The native bridge is not yet connected to the dashboard. Seeing the December 1 simulated chart is expected, even when Windows MT5 is receiving fresh demo prices.
+Steps 1–11 start the dashboard in paused PAPER mode with the December 1 simulated chart. Step 13 optionally connects a read-only native Windows chart. The Python bridge in Step 14 remains independent.
 
 Keep Algo Trading disabled. Use a dedicated demo account only. These instructions do not authorize orders, enable live trading or require a VPS.
 
@@ -176,9 +176,18 @@ cd ~/trading-agent
 npm run demo:key
 ```
 
-At the hidden prompt, paste the key with Ctrl+Shift+V and press Enter. The helper saves it in `services/analysis/.env`, a private, Git-ignored plaintext file. Keep the key out of chat, source control and the root `.env`.
+At the hidden prompt, paste the key with Ctrl+Shift+V and press Enter. The default helper saves it in `services/analysis/.env`, a private, Git-ignored plaintext file.
 
-Saving a key does not start paid reviews. The demo review commands require a compatible fresh demo feed, which this Windows setup does not yet provide.
+For a private Windows checkout with the WSL reference configured, edit the
+single unquoted `OPENAI_API_KEY` entry in the Windows root `.env` instead.
+Restrict the file to your Windows user and keep it out of Git and shared backups.
+The Ubuntu analysis service's private mode-0600 file then contains only
+`WINDOWS_REVIEW_FILE=/mnt/c/Users/Your Name/path/to/trading-agent/.env`.
+Keep the Ubuntu root file free of provider keys. Never source the Windows
+file in a shell or print its contents. Each dashboard review reads the
+current value. Moving the checkout requires updating the reference.
+
+Saving a key does not start paid reviews. Leave reviews off during setup.
 
 ## 13. Install MetaTrader 5 on Windows
 
@@ -187,7 +196,36 @@ Saving a key does not start paid reviews. The demo review commands require a com
 3. Select **File → Login to Trade Account** and sign in to the dedicated demo account.
 4. Verify that the account is labeled **Demo**. Stop if the account type is uncertain.
 5. Press Ctrl+M to open Market Watch. Find your broker's gold symbol, such as `XAUUSDm`, and open its chart.
-6. Leave **Algo Trading off**. The Mac-specific GoldDemoFeed setup is unnecessary for the native bridge.
+6. Leave **Algo Trading off**. Keep external Python trading disabled.
+
+### Optional XAUUSDm dashboard feed
+
+Use a checkout containing ADR 0016 on both sides. If the change exists only
+in your Windows working tree, copy the updated packages/storage/mac-feed.ts
+into the matching Ubuntu checkout before restarting the app.
+
+1. In the verified demo terminal choose **File → Open Data Folder**. Under
+   MQL5/Indicators, compile the repository's services/mac-feed/GoldDemoFeed.mq5
+   using MetaEditor if GoldDemoFeed.ex5 is not already installed.
+2. Refresh Navigator → Indicators and attach GoldDemoFeed to exactly one
+   XAUUSDm demo chart. Keep DLLs and Algo Trading off. Copy the full Windows
+   path of that terminal's MQL5/Files folder from Explorer.
+3. Stop the development server with Ctrl+C. In Ubuntu, from the project
+   directory, run the following and paste the folder path without quotes.
+
+```bash
+read -r -p "MT5 Files folder: " folder
+export WSL_GOLD_FILES="$(wslpath -u "$folder")"
+npm run dev
+```
+
+Use the standard C drive profile under AppData/Roaming/MetaQuotes/Terminal
+with a 32-digit hexadecimal terminal directory. Keep its Windows permissions
+private. Repeat the export in each new shell. Confirm **MT5 DEMO · READ ONLY**
+and compare bid, ask and candle times against MT5. Stop the indicator and
+verify the demo feed becomes unavailable after freshness expires. The paper
+replay stays independent. To disconnect, remove the indicator, unset
+WSL_GOLD_FILES and restart the application.
 
 ## 14. Prepare the native Windows bridge
 
@@ -224,7 +262,7 @@ Run the offline tests and verify the installed package version:
 
 At the reference commit, the bridge has 92 offline tests and pins MetaTrader5 5.0.6231. The version check does not initialize the terminal. A passing test suite does not establish broker connectivity.
 
-**Stop here for native bridge setup.** The authenticated read-only reader needs separate configuration and the dashboard still needs a Windows data adapter. See the [Windows bridge checklist](demo-bridge.md) and [market data runbook](market.md). Keep credentials on the Windows host.
+**Stop here for native bridge setup.** The authenticated Python reader needs separate configuration. The Step 13 dashboard indicator works independently. See the [Windows bridge checklist](demo-bridge.md) and [market data runbook](market.md). Keep credentials on the Windows host.
 
 ## 15. Verify the application
 

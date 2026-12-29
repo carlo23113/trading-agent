@@ -45,11 +45,88 @@ The equivalent Python command is `.\.venv\Scripts\python.exe -m app.windows_chec
 
 ## 4. Read-only host diagnostics
 
+### Optional saved demo identity
+
+In the Windows checkout's ignored root `.env`, fill in both fields below
+without quotes. Leave the Ubuntu file unchanged. Never add passwords.
+
+```dotenv
+MT5_EXPECTED_DEMO_ACCOUNT=
+MT5_EXPECTED_DEMO_SERVER=
+```
+
+Use the numeric login and exact server from the verified demo terminal.
+The one-time check rejects duplicate, incomplete or conflicting identities.
+Keep the file private. Leaving both fields blank retains the following
+profile option and manual fallback.
+
+### Alternative private Windows profile
+
+From services/mt5-bridge in Windows PowerShell, run once to save the
+expected demo login number and server at hidden prompts.
+
+```powershell
+.\.venv\Scripts\python.exe -m app.local_check --save-identity
+```
+
+This creates a private plaintext file at `%LOCALAPPDATA%\GoldDemoReader\.env`
+without connecting to MT5. Only `MT5_EXPECTED_DEMO_ACCOUNT` and
+`MT5_EXPECTED_DEMO_SERVER` are accepted. Never add a password, quotes,
+comments or additional settings. Keep these values out of the project.
+To change the saved identity, remove that file and repeat setup. Removing
+it restores manual prompts. The command refuses to overwrite an existing file.
+
+### One-time Windows check
+
+From services/mt5-bridge, use the pinned Python environment and Git for
+Windows with OpenSSL 3 or later in the default Program Files location.
+Run `./.venv/Scripts/python.exe -m app.local_check --offline` first.
+This checks mutual TLS and bearer rejection with a synthetic reader.
+
+Only on a dedicated, independently verified demo-only Windows user with
+MetaTrader 5 under C:\Program Files\MetaTrader 5, open the intended XAUUSDm
+demo account. Confirm Algo Trading is off and leave it off throughout.
+MT5 initialization can launch the terminal and use cached credentials.
+Run `./.venv/Scripts/python.exe -m app.local_check --demo` in a local
+interactive PowerShell session. Without a saved identity, enter the expected
+demo login number and server at the hidden prompts. Confirm the selected
+demo account with `DEMO` on every run. Never enter a password.
+
+This generates temporary credentials, checks the host, starts the GET-only
+reader on a temporary loopback port, requests the diagnostic and shuts down.
+Only share the sanitized flags. A nonzero exit, missing result, false flag
+or unexpected source requires investigation. No persistent setup is needed
+for this one-time check. The separate port 8443 service still requires its
+own credentials. No test result authorizes an order.
+
+In Options → Experts, leave Algo Trading off. If **Disable algorithmic
+trading via external Python API** is greyed out, do not enable trading to
+change it. The diagnostic reports `pythonRestriction` as `SET` for two
+true readings, `NOT_SET` for two false readings, `CHANGED` for different
+booleans or `UNKNOWN` for missing or invalid data. Only `SET` passes the
+Python check. Verify both `automatedTradingOff` and `externalPythonTradingOff`
+in the diagnostic. The reader checks the [terminal flags](https://www.mql5.com/en/docs/python_metatrader5/mt5terminalinfo_py)
+before and after reading and rejects quotes older than three seconds at completion.
+
 A Windows runner is a Windows PC or virtual machine connected to the development workspace for running tests. A separate Windows operator can also run the offline ZIP locally without connecting a runner. The Mac chart indicator cannot attest to Windows order handling.
 
 Only on a separately authorized and configured [Windows reader](market.md), request GET /internal/v1/demo-check with the existing private mTLS and reader credentials. Keep automated trading disabled. The response includes a capture time, contract version digest and checks for USD hedging, flat exposure, market execution, FOK, attached SL/TP support, full symbol mode and disabled automated trading. Missing identity, invalid symbol metadata or stale quotes fail closed. Any false check or unavailable response needs operator review. An all-true report still leaves execution disabled. Share only sanitized check names and outcomes.
 
 The offline reconciliation tests compare [MT5 interval and position deal history](https://www.mql5.com/en/docs/python_metatrader5/mt5historydealsget_py), including previously recorded deal terms. Unconfirmed results drop prior protection claims and keep entry locks. Realized net sums reported profit, commission, swap and fee on confirmed position deals. Separate account adjustments are outside this calculation.
+
+### Diagnostic unavailable
+
+Keep trading disabled. Use the reported code to narrow the problem.
+
+| Code                                                        | Action                                                                                                                |
+| ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `QUOTE_MISSING`, `QUOTE_STALE`, `QUOTE_EXPIRED_DURING_READ` | Wait for a new XAUUSDm tick in Market Watch. The original tick must remain within three seconds through verification. |
+| `QUOTE_AHEAD_OF_CLOCK`, `QUOTE_INVALID`                     | Check the Windows clock and broker quote quality.                                                                     |
+| `TERMINAL_DISCONNECTED`, `MT5_INITIALIZATION`               | Check the dedicated demo terminal and its connection.                                                                 |
+| `DEMO_IDENTITY_UNVERIFIED`                                  | Stop and compare the selected demo account with both saved identity fields locally.                                   |
+| `SYMBOL_UNAVAILABLE`                                        | Verify XAUUSDm is visible and has XAU/USD metadata.                                                                   |
+| `HOST_CONFIGURATION`, `LOCAL_TRANSPORT`                     | Run the offline diagnostic and verify the installed packages and local TLS setup.                                     |
+| `EVIDENCE_UNAVAILABLE`                                      | No safe specific reason is available. Review locally without sharing raw errors.                                      |
 
 ## 5. Outstanding acceptance evidence
 

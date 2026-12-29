@@ -1,10 +1,32 @@
 from collections.abc import Callable
 from datetime import UTC, datetime
 from decimal import Decimal
+from enum import StrEnum
 from hashlib import sha256
 from threading import RLock
 from typing import Any, Literal, Protocol
 from pydantic import BaseModel, ConfigDict, Field
+
+
+class Reason(StrEnum):
+    HOST = "HOST_CONFIGURATION"
+    INIT = "MT5_INITIALIZATION"
+    CONNECTION = "TERMINAL_DISCONNECTED"
+    IDENTITY = "DEMO_IDENTITY_UNVERIFIED"
+    SYMBOL = "SYMBOL_UNAVAILABLE"
+    MISSING = "QUOTE_MISSING"
+    STALE = "QUOTE_STALE"
+    FUTURE = "QUOTE_AHEAD_OF_CLOCK"
+    EXPIRED = "QUOTE_EXPIRED_DURING_READ"
+    INVALID = "QUOTE_INVALID"
+    READ = "EVIDENCE_UNAVAILABLE"
+    TRANSPORT = "LOCAL_TRANSPORT"
+
+
+class DiagnosticError(ValueError):
+    def __init__(self, reason: Reason):
+        self.reason = reason
+        super().__init__(reason.value)
 
 
 class Identity(BaseModel):
@@ -69,10 +91,15 @@ class DemoReads:
         self.lock = RLock()
 
     def verify(self) -> Any:
+        return self._verified_state()[0]
+
+    def _verified_state(self) -> tuple[Any, Any]:
         account = self.mt.account_info()
+        terminal = self.mt.terminal_info()
+        if terminal is None or terminal.connected is not True:
+            raise DiagnosticError(Reason.CONNECTION)
         if (
-            not self.mt.terminal_info().connected
-            or account is None
+            account is None
             or type(account.trade_mode) is not int
             or account.trade_mode != 0
             or account.trade_mode != self.mt.ACCOUNT_TRADE_MODE_DEMO
@@ -80,13 +107,13 @@ class DemoReads:
             or account.server != self.expected.server
         ):
             raise PermissionError("Unverified demo identity")
-        return account
+        return account, terminal
 
     def read(
         self, kind: str, tf: str = "M5", count: int = 48
     ) -> dict[str, Any] | list[dict[str, Any]]:
         with self.lock:
-            account = self.verify()
+            account, initial = self._verified_state()
             symbol = self.expected.symbol
             info = self.mt.symbol_info(symbol)
             if (
@@ -96,9 +123,28 @@ class DemoReads:
                 or info.currency_base != "XAU"
                 or info.currency_profit != "USD"
             ):
-                raise ValueError("Symbol mismatch")
+                raise DiagnosticError(Reason.SYMBOL)
             result = self._read(kind, tf, count, account, info)
-            self.verify()
+            _, final = self._verified_state()
+            if kind == "demo-check" and isinstance(result, dict):
+                before = getattr(initial, "tradeapi_disabled", None)
+                after = getattr(final, "tradeapi_disabled", None)
+                if type(before) is not bool or type(after) is not bool:
+                    restriction = "UNKNOWN"
+                elif before != after:
+                    restriction = "CHANGED"
+                else:
+                    restriction = "SET" if before else "NOT_SET"
+                result["pythonRestriction"] = restriction
+                result["checks"].update(
+                    automatedTradingOff=all(
+                        getattr(t, "trade_allowed", None) is False
+                        for t in (initial, final)
+                    ),
+                    externalPythonTradingOff=restriction == "SET",
+                )
+                if not 0 <= self.clock() - result.pop("_tick_ms") <= 3000:
+                    raise DiagnosticError(Reason.EXPIRED)
             return result
 
     def _read(
@@ -109,7 +155,9 @@ class DemoReads:
             spec = self._read("instruments", tf, count, account, info)
             if not isinstance(spec, dict):
                 raise ValueError("Invalid contract")
-            self._read("quotes", tf, count, account, info)
+            quote = self._read("quotes", tf, count, account, info)
+            if not isinstance(quote, dict):
+                raise ValueError("Invalid quote")
             market_with_sl_tp = 1 | 16 | 32
             checks = dict(
                 usdHedging=account.currency == "USD"
@@ -124,9 +172,9 @@ class DemoReads:
                 attachedProtection=info.order_mode & market_with_sl_tp
                 == market_with_sl_tp,
                 fullSymbolMode=info.trade_mode == self.mt.SYMBOL_TRADE_MODE_FULL,
-                automatedTradingOff=self.mt.terminal_info().trade_allowed is False,
             )
             return dict(
+                _tick_ms=quote["sequence"],
                 mode="DEMO",
                 readOnly=True,
                 executionEnabled=False,
@@ -211,12 +259,16 @@ class DemoReads:
             return bars
         tick = self.mt.symbol_info_tick(symbol)
         now = self.clock()
-        if (
-            tick is None
-            or not 0 <= now - tick.time_msc <= 3000
-            or Decimal(number(tick.bid)) > Decimal(number(tick.ask))
-        ):
-            raise ValueError("Invalid tick")
+        if tick is None:
+            raise DiagnosticError(Reason.MISSING)
+        if type(tick.time_msc) is not int or tick.time_msc <= 0:
+            raise DiagnosticError(Reason.INVALID)
+        if tick.time_msc > now:
+            raise DiagnosticError(Reason.FUTURE)
+        if now - tick.time_msc > 3000:
+            raise DiagnosticError(Reason.STALE)
+        if Decimal(number(tick.bid)) > Decimal(number(tick.ask)):
+            raise DiagnosticError(Reason.INVALID)
         if kind == "quotes":
             return dict(
                 source="DEMO_BROKER",

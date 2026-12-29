@@ -648,6 +648,29 @@ Each phase must have an independently runnable demo/test. Do not jump to order e
 4. Review daily decisions, realized net P&L, open risk, gaps, slippage and outages. If a loss threshold or system fault occurs, stop entries and follow runbook. Review strategies offline; never permit AI to alter parameters on an active account.
 5. Evaluate forward demo against pre-registered criteria. Any future live decision requires separate human authorization, broker-policy confirmation and readiness review, not merely successful demo trades.
 
+For an optional read-only native Windows MT5 chart in WSL2, see the
+[Windows setup](docs/runbooks/windows-installation.md#13-install-metatrader-5-on-windows).
+The chart uses a local indicator and leaves PAPER execution paused.
+
+The Phase 7 Windows demo diagnostic checks both terminal and external Python
+trading restrictions at the start and end of each read. See [ADR 0017](docs/adr/0017-demo-terminal-permissions.md).
+
+For a [one-time Windows diagnostic](docs/runbooks/demo-bridge.md#one-time-windows-check),
+use the offline transport test before the separately confirmed demo read.
+See [ADR 0018](docs/adr/0018-loopback-diagnostic.md).
+
+The diagnostic reports the external Python restriction separately from
+the global Algo Trading switch. See [ADR 0019](docs/adr/0019-python-restriction.md).
+
+The Windows diagnostic can read the expected demo login and server from
+the Windows checkout's ignored root `.env` or a private user-profile file.
+See [ADR 0021](docs/adr/0021-windows-root-identity.md).
+
+A local WSL review process can use the Windows checkout's protected
+root file through a private reference. See [ADR 0022](docs/adr/0022-windows-review-key.md).
+
+The read-only demo check reports allowlisted [failure codes](docs/runbooks/demo-bridge.md#diagnostic-unavailable).
+
 ## 21. Reference documentation
 
 Use official sources to verify current API behavior and dependency requirements during implementation:

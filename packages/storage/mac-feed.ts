@@ -1,5 +1,5 @@
 import { constants } from "node:fs";
-import { open, rename, writeFile } from "node:fs/promises";
+import { open, realpath, rename, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { randomBytes } from "node:crypto";
@@ -38,17 +38,39 @@ async function readFileData(path: string, max: number) {
 export async function readLocalFeed(path: string) {
   return parseFeed(await readFileData(path, 65536), Date.now());
 }
-const folder = () =>
-  process.env.FIXTURE_E2E === "1"
-    ? join(process.cwd(), ".tools")
-    : join(
-        homedir(),
-        "Library/Application Support/net.metaquotes.wine.metatrader5/drive_c/Program Files/MetaTrader 5/MQL5/Files",
-      );
-export async function localFeed() {
-  if (process.env.FIXTURE_E2E !== "1" && process.platform !== "darwin")
+export function windowsFeedFolder(path: string) {
+  return /^\/mnt\/c\/Users\/(?!\.{1,2}\/)[^/\\\r\n]+\/AppData\/Roaming\/MetaQuotes\/Terminal\/[a-fA-F0-9]{32}\/MQL5\/Files$/.test(
+    path,
+  )
+    ? path
+    : null;
+}
+async function folder() {
+  if (process.env.FIXTURE_E2E === "1") return join(process.cwd(), ".tools");
+  if (process.platform === "darwin")
+    return join(
+      homedir(),
+      "Library/Application Support/net.metaquotes.wine.metatrader5/drive_c/Program Files/MetaTrader 5/MQL5/Files",
+    );
+  if (process.platform !== "linux") return null;
+  const path = windowsFeedFolder(process.env.WSL_GOLD_FILES ?? "");
+  return path && (await realpath(path).catch(() => null)) === path
+    ? path
+    : null;
+}
+async function snapshot(dir: string) {
+  const feed = await readLocalFeed(join(dir, file)).catch(() => null);
+  if (
+    process.platform === "linux" &&
+    process.env.FIXTURE_E2E !== "1" &&
+    feed?.symbol !== "XAUUSDm"
+  )
     return null;
-  return readLocalFeed(join(folder(), file)).catch(() => null);
+  return feed;
+}
+export async function localFeed() {
+  const dir = await folder();
+  return dir ? snapshot(dir) : null;
 }
 let pending = false;
 export async function loadHistory(query: unknown) {
@@ -56,9 +78,11 @@ export async function loadHistory(query: unknown) {
   if (pending || Number(parsed.before) > Date.now() / 1000) throw Error();
   pending = true;
   try {
-    const feed = await localFeed();
+    const dir = await folder();
+    if (!dir) throw Error();
+    const feed = await snapshot(dir);
     if (!feed) throw Error();
-    const base = join(folder(), "GoldDemoHistory-v1");
+    const base = join(dir, "GoldDemoHistory-v1");
     const id = randomBytes(16).toString("hex");
     const tmp = base + "-" + id + ".tmp";
     await writeFile(
@@ -77,7 +101,7 @@ export async function loadHistory(query: unknown) {
       const raw = await readFileData(base + ".json", 262144).catch(() => null);
       if (!raw || typeof raw !== "object" || !("id" in raw) || raw.id !== id)
         continue;
-      const current = await localFeed();
+      const current = await snapshot(dir);
       if (
         !current ||
         current.symbol !== feed.symbol ||

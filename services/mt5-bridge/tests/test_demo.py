@@ -85,6 +85,16 @@ def test_denied(api: TestClient, mt: Mock, issue: str) -> None:
         "attachedProtection",
         "fullSymbolMode",
         "automatedTradingOff",
+        "externalPythonTradingOff",
+        "missingPermission",
+        "numericPermission",
+        "pythonEnabledAtEnd",
+        "algoEnabledAtEnd",
+        "expiredAtEnd",
+        "missingTick",
+        "futureTick",
+        "disconnected",
+        "untrustedError",
         "identity",
         "quote",
         "metadata",
@@ -99,6 +109,23 @@ def test_sanitized_windows_demo_check(mt: Mock, fault: str):
     info = mt.symbol_info.return_value
     vars(info).update(name="XAUUSDm", trade_exemode=2, order_mode=49, trade_mode=4)
     mt.terminal_info.return_value.trade_allowed = False
+    terminal = mt.terminal_info.return_value
+    terminal.tradeapi_disabled = True
+    if fault == "externalPythonTradingOff":
+        terminal.tradeapi_disabled = False
+    if fault == "missingPermission":
+        del terminal.tradeapi_disabled
+    if fault == "numericPermission":
+        terminal.tradeapi_disabled = 1
+    if fault in ("pythonEnabledAtEnd", "algoEnabledAtEnd"):
+        mt.terminal_info.side_effect = [
+            terminal,
+            NS(
+                connected=True,
+                trade_allowed=fault == "algoEnabledAtEnd",
+                tradeapi_disabled=fault != "pythonEnabledAtEnd",
+            ),
+        ]
     if fault == "flat":
         mt.positions_get.return_value = None
     if fault == "usdHedging":
@@ -117,12 +144,20 @@ def test_sanitized_windows_demo_check(mt: Mock, fault: str):
         mt.account_info.side_effect = [a, NS(trade_mode=2)]
     if fault == "quote":
         mt.symbol_info_tick.return_value.time_msc = now - 4000
+    if fault == "missingTick":
+        mt.symbol_info_tick.return_value = None
+    if fault == "futureTick":
+        mt.symbol_info_tick.return_value.time_msc = now + 1
+    if fault == "disconnected":
+        mt.terminal_info.return_value.connected = False
+    if fault == "untrustedError":
+        mt.symbol_info_tick.side_effect = RuntimeError("synthetic-private-login")
     if fault == "metadata":
         info.currency_base = "EUR"
     reader = DemoReads(
         mt,
         Identity(mode="DEMO", login=123, server="sandbox", symbol="XAUUSDm"),
-        lambda: now,
+        lambda: now + (4000 if fault == "expiredAtEnd" and mt.orders_get.called else 0),
     )
     client = TestClient(create_app(reader, token))
     path = "/internal/v1/demo-check"
@@ -130,8 +165,20 @@ def test_sanitized_windows_demo_check(mt: Mock, fault: str):
     res = client.get(path, headers={"Authorization": "Bearer " + token})
     mt.order_send.assert_not_called()
     mt.order_check.assert_not_called()
-    if fault in ("identity", "quote", "metadata"):
+    failures = {
+        "identity": ["DEMO_IDENTITY_UNVERIFIED"],
+        "quote": ["QUOTE_STALE"],
+        "metadata": ["SYMBOL_UNAVAILABLE"],
+        "expiredAtEnd": ["QUOTE_EXPIRED_DURING_READ"],
+        "missingTick": ["QUOTE_MISSING"],
+        "futureTick": ["QUOTE_AHEAD_OF_CLOCK"],
+        "disconnected": ["TERMINAL_DISCONNECTED"],
+        "untrustedError": [],
+    }
+    if fault in failures:
         assert res.status_code == 503
+        assert res.json()["details"] == failures[fault]
+        assert "synthetic-private-login" not in res.text
         return
     assert res.status_code == 200
     data = res.json()
@@ -142,8 +189,20 @@ def test_sanitized_windows_demo_check(mt: Mock, fault: str):
         "capturedAt",
         "checks",
         "specVersion",
+        "pythonRestriction",
     }
     assert data["readOnly"] and not data["executionEnabled"]
+    assert "externalPythonTradingOff" in data["checks"]
+    assert data["pythonRestriction"] == {
+        "missingPermission": "UNKNOWN",
+        "numericPermission": "UNKNOWN",
+        "pythonEnabledAtEnd": "CHANGED",
+        "externalPythonTradingOff": "NOT_SET",
+    }.get(fault, "SET")
+    if fault in ("missingPermission", "numericPermission", "pythonEnabledAtEnd"):
+        fault = "externalPythonTradingOff"
+    if fault == "algoEnabledAtEnd":
+        fault = "automatedTradingOff"
     assert all(type(v) is bool for v in data["checks"].values())
     assert [k for k, v in data["checks"].items() if not v] == (
         [] if fault == "none" else [fault]

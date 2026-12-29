@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { config } from "dotenv";
+import { config, populate } from "dotenv";
 const schema = z.object({
   APP_ENV: z.literal("local"),
   TRADING_MODE: z.enum(["DEMO", "PAPER"]),
@@ -46,9 +46,20 @@ export function validate(env: NodeJS.ProcessEnv) {
     entriesEnabled: false,
   } as const);
 }
+export function applicationSettings(file: Record<string, string>) {
+  if (file.OPENAI_API_KEY && process.platform !== "win32")
+    throw Error(
+      "Keep provider credentials outside the Linux or macOS root .env",
+    );
+  const settings = { ...file };
+  delete settings.OPENAI_API_KEY;
+  delete settings.MT5_EXPECTED_DEMO_ACCOUNT;
+  delete settings.MT5_EXPECTED_DEMO_SERVER;
+  return settings;
+}
 export function startup() {
-  if (config({ quiet: true }).parsed?.OPENAI_API_KEY)
-    throw Error("Keep provider credentials outside .env");
+  const file = config({ quiet: true, processEnv: {} }).parsed ?? {};
+  populate(process.env, applicationSettings(file));
   return validate(process.env);
 }
 

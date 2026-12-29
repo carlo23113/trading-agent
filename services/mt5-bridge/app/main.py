@@ -2,6 +2,8 @@ import importlib
 import os
 import ssl
 import sys
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from secrets import compare_digest
 from time import time_ns
@@ -11,10 +13,10 @@ from uuid import uuid4
 import uvicorn
 from fastapi import FastAPI, Header, Query, Request
 from fastapi.responses import JSONResponse
-from .adapter import DemoReads, Identity
+from .adapter import DemoReads, DiagnosticError, Identity, Reason
 
 
-def failure(status: int) -> JSONResponse:
+def failure(status: int, reason: Reason | None = None) -> JSONResponse:
     message = {
         401: "Client identity required",
         422: "Check query parameters",
@@ -24,7 +26,7 @@ def failure(status: int) -> JSONResponse:
         {
             "code": f"HTTP_{status}",
             "message": message[status],
-            "details": [],
+            "details": [reason.value] if reason is not None else [],
             "correlationId": str(uuid4()),
         },
         status,
@@ -60,16 +62,22 @@ def create_app(reader: DemoReads, token: str) -> FastAPI:
             return {"mode": "DEMO", "readOnly": True}
         try:
             return reader.read(kind, tf, count)
+        except DiagnosticError as exc:
+            return failure(503, exc.reason if kind == "demo-check" else None)
+        except PermissionError:
+            return failure(503, Reason.IDENTITY if kind == "demo-check" else None)
         except Exception:
             return failure(503)
 
     return app
 
 
-def serve() -> None:
+@contextmanager
+def connected_reader() -> Iterator[FastAPI]:
     env = os.environ
     if (
         sys.platform != "win32"
+        or env.get("MT5_PASSWORD")
         or env.get("MT5_READ_ONLY") != "true"
         or any(
             env.get(key, "false") != "false"
@@ -95,13 +103,28 @@ def serve() -> None:
     mt = importlib.import_module("MetaTrader5")
     reader = DemoReads(mt, expected, lambda: time_ns() // 1000000)
     app = create_app(reader, env["BRIDGE_READER_TOKEN"])
-    cert, key, ca = (env[k] for k in ["BRIDGE_CERT", "BRIDGE_KEY", "BRIDGE_CLIENT_CA"])
-    if not mt.initialize(
-        str(path), login=expected.login, server=expected.server, timeout=5000
-    ):
-        raise RuntimeError("Dedicated demo terminal unavailable")
     try:
-        reader.verify()
+        if not mt.initialize(
+            str(path), login=expected.login, server=expected.server, timeout=5000
+        ):
+            raise DiagnosticError(Reason.INIT)
+    except Exception:
+        raise DiagnosticError(Reason.INIT) from None
+    try:
+        try:
+            reader.verify()
+        except PermissionError:
+            raise DiagnosticError(Reason.IDENTITY) from None
+        yield app
+    finally:
+        mt.shutdown()
+
+
+def serve() -> None:
+    cert, key, ca = (
+        os.environ[k] for k in ["BRIDGE_CERT", "BRIDGE_KEY", "BRIDGE_CLIENT_CA"]
+    )
+    with connected_reader() as app:
         uvicorn.run(
             app,
             host="127.0.0.1",
@@ -113,8 +136,6 @@ def serve() -> None:
             access_log=False,
             proxy_headers=False,
         )
-    finally:
-        mt.shutdown()
 
 
 if __name__ == "__main__":
