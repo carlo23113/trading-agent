@@ -28,6 +28,12 @@ def executor_app(engine: DemoExecutor, token: str) -> FastAPI:
         if request.scope.get("scheme") != "https":
             return failure(401)
         headers = request.headers
+        if any(
+            name == "forwarded"
+            or name.startswith(("x-forwarded-", "x-ssl-", "x-client-cert"))
+            for name in headers
+        ):
+            return failure(401)
         if len(headers.getlist("authorization")) != 1 or not compare_digest(
             headers.get("authorization", "").encode(), ("Bearer " + token).encode()
         ):

@@ -168,7 +168,7 @@ verify the [order state](https://www.mql5.com/en/docs/constants/tradingconstants
 and [reported execution terms](https://www.mql5.com/en/docs/constants/structures/mqltraderesult).
 Keep UNKNOWN and CONFLICT locked for review. Do not resubmit.
 
-Stop here for the offline handoff. No connected Windows runner is configured. The existing [reader procedure](market.md) is a separate step requiring authorization. The execution factory is unmounted. Production owner authentication, private executor mTLS hosting, DEMO risk reservations and a signed control-plane dispatcher still require integration. There is no web start button or automatic close/repair path in this package.
+Stop here for the offline handoff. No connected Windows runner is configured. The existing [reader procedure](market.md) is a separate step requiring authorization. The execution factory is unmounted. Production owner authentication, private executor mTLS hosting, broker-backed DEMO risk reservations and a signed control-plane dispatcher still require integration. There is no web start button or automatic close/repair path in this package.
 
 For future supervised demo acceptance, record the following under an approved test plan.
 
@@ -184,3 +184,5 @@ For future supervised demo acceptance, record the following under an approved te
 On a mismatch, disconnect, unprotected exposure or ambiguous response, keep new entries halted. Retain the journal and reservation. Review orders, deals and open positions in the dedicated demo terminal. If protection is absent, use the authorized manual demo emergency procedure and verify the resulting state independently. Never clear the journal, force a retry or treat an acknowledgement as a fill. There is no automated promotion.
 
 Reference the official [order request fields](https://www.mql5.com/en/docs/python_metatrader5/mt5ordersend_py), [trade-server return codes](https://www.mql5.com/en/docs/constants/errorswarnings/enum_trade_return_codes) and [deal history](https://www.mql5.com/en/docs/python_metatrader5/mt5historydealsget_py) when reviewing broker evidence.
+
+[Offline reservation tests](../adr/0026-demo-authority.md) use ephemeral keys in disposable schemas. Leave demo_authorities empty. A LOCKED record retains risk indefinitely pending reconciliation. No operator reset or dispatch is available.

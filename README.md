@@ -679,6 +679,8 @@ Phase 7 [offline reconciliation guards](docs/adr/0025-demo-reconciliation.md)
 cover stale journal writers, final account checks and unresolved order
 remainders. Broker acceptance remains pending.
 
+Phase 7 [demo reservations](docs/adr/0026-demo-authority.md) require two signed approvals over synthetic evidence. The executor remains disconnected.
+
 ## 21. Reference documentation
 
 Use official sources to verify current API behavior and dependency requirements during implementation:

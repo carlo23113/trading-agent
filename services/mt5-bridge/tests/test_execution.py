@@ -416,6 +416,19 @@ def test_private_routes_and_read_separation(rig: Rig):
         TestClient(private).post(path, content=raw, headers=headers).status_code == 401
     )
     app = TestClient(private, base_url="https://testserver")
+    for name in (
+        "Forwarded",
+        "X-Forwarded-For",
+        "X-SSL-Client-Verify",
+        "X-Client-Cert",
+    ):
+        assert (
+            app.post(
+                path, content=raw, headers={**headers, name: "untrusted"}
+            ).status_code
+            == 401
+        )
+    rig.mt.order_check.assert_not_called()
     assert (
         app.post(
             path,

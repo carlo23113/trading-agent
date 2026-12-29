@@ -421,3 +421,27 @@ model DemoReviewResult {
   finishedAt DateTime @default(dbgenerated("clock_timestamp()")) @map("finished_at") @db.Timestamptz(3)
   @@map("demo_review_result")
 }
+
+model DemoAuthority {
+  account String @id
+  pins Json
+  events DemoReservationEvent[]
+  @@map("demo_authorities")
+}
+
+model DemoReservationEvent {
+  seq BigInt @id @default(autoincrement())
+  account String
+  authority DemoAuthority @relation(fields: [account], references: [account], onUpdate: NoAction, onDelete: NoAction)
+  epoch Int
+  state String
+  intent String?
+  riskCheck String? @map("risk_check")
+  signal String?
+  loss Decimal @db.Decimal(24,10)
+  margin Decimal @db.Decimal(24,10)
+  evidence Json
+  recordedAt DateTime @default(dbgenerated("clock_timestamp()")) @map("recorded_at") @db.Timestamptz(3)
+  @@index([account, seq(sort: Desc)], map: "demo_latest_reservation")
+  @@map("demo_reservation_events")
+}
