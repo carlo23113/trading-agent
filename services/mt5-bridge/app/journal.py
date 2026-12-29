@@ -44,9 +44,18 @@ class Journal:
                 ):
                     self.db.execute("UPDATE control SET halt=1")
 
+    def _begin_current(self) -> None:
+        # Serialize the epoch check with writes, including a competing restart.
+        self.db.execute("BEGIN IMMEDIATE")
+        if self.db.execute("SELECT epoch FROM control WHERE id=1").fetchone() != (
+            self.epoch,
+        ):
+            raise PermissionError("Superseded executor")
+
     def consume(self, cmd: Command) -> None:
         request = fingerprint(cmd.model_dump())
         with self.db:
+            self._begin_current()
             cur = self.db.execute(
                 "INSERT OR IGNORE INTO nonces VALUES(?,?)", (cmd.nonce, request)
             )
@@ -96,6 +105,7 @@ class Journal:
         }
         raw = json.dumps(result, allow_nan=False)
         with self.db:
+            self._begin_current()
             if first:
                 signal = fingerprint(
                     [i.accountId, i.mode, i.snapshotId, i.candidateId, i.operation]

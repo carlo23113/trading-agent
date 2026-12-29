@@ -108,10 +108,10 @@ class DemoExecutor:
         a = self._account()
         t = self.mt.terminal_info()
         if (
-            not t.trade_allowed
-            or t.tradeapi_disabled
-            or not a.trade_allowed
-            or not a.trade_expert
+            t.trade_allowed is not True
+            or t.tradeapi_disabled is not False
+            or a.trade_allowed is not True
+            or a.trade_expert is not True
             or not 0 < a.leverage <= self.policy.maxLeverage
             or self.mt.positions_get() != ()
             or self.mt.orders_get() != ()
@@ -144,6 +144,9 @@ class DemoExecutor:
     def _estimate(self, i: Intent) -> tuple[dict[str, Any], dict[str, str]]:
         self._lease(i)
         a = self._flat()
+        equity = D(number(a.equity))
+        free_margin = D(number(a.margin_free))
+        leverage = a.leverage
         p = self.policy
         mt = self.mt
         spec = self.reader.read("instruments")
@@ -165,7 +168,8 @@ class DemoExecutor:
         vol = D(i.quantity)
         sl, tp, lo, hi = map(D, (i.stopLoss, i.takeProfit, i.entryMin, i.entryMax))
         if (
-            not 0 <= self.reader.clock() - tick.time_msc <= p.maxAgeMs
+            type(tick.time_msc) is not int
+            or not 0 <= self.reader.clock() - tick.time_msc <= p.maxAgeMs
             or not 0 <= ask - bid <= step * p.maxSpreadTicks
             or any(v % step for v in (sl, tp, bid, ask, lo, hi))
             or not D(spec["volumeMin"])
@@ -200,15 +204,13 @@ class DemoExecutor:
         reward = D(number(mt.order_calc_profit(*args, float(tp - direction * slip))))
         margin = D(number(mt.order_calc_margin(*args)))
         costs = D(i.totalCosts)
-        equity = D(number(a.equity))
         if (
             loss <= 0
             or costs < D(p.minRoundTripCosts)
             or loss + costs > min(D(p.maxLoss), D(i.reservedLoss), equity * D("0.0025"))
             or reward - costs < 2 * (loss + costs)
             or margin > D(i.marginLimit)
-            or min(equity, D(number(a.margin_free))) - margin - costs
-            < D(p.minFreeMargin)
+            or min(equity, free_margin) - margin - costs < D(p.minFreeMargin)
             or (equity - costs) * 100 < margin * D(p.minMarginLevel)
         ):
             raise PermissionError("Broker estimate exceeds approval")
@@ -226,6 +228,16 @@ class DemoExecutor:
             type_time=mt.ORDER_TIME_GTC,
             type_filling=mt.ORDER_FILLING_FOK,
         )
+        final = self._flat()
+        if (
+            D(number(final.equity)) != equity
+            or D(number(final.margin_free)) != free_margin
+            or final.leverage != leverage
+        ):
+            raise PermissionError("Account changed during estimation")
+        self._lease(i)
+        if not 0 <= self.reader.clock() - tick.time_msc <= p.maxAgeMs:
+            raise PermissionError("Quote expired during estimation")
         return req, dict(
             loss=str(loss + costs),
             reward=str(reward - costs),
@@ -286,8 +298,6 @@ class DemoExecutor:
                 self._lease(i)
                 if self._estimate(i) != (req, estimate):
                     raise PermissionError("Changed after journal commit")
-                self._account()
-                self._lease(i)
             except Exception:
                 self.halt()
                 return self.journal.record(
@@ -302,15 +312,26 @@ class DemoExecutor:
                 reply = self.mt.order_send(req)
                 self._account()
                 if reply is not None:
-                    code = int(reply.retcode)
+                    if any(
+                        type(v) is not int or v < 0
+                        for v in (reply.retcode, reply.order, reply.deal)
+                    ):
+                        raise ValueError("Invalid broker reply identifiers")
+                    code = reply.retcode
                     result.update(
                         retcode=code,
-                        order=int(reply.order),
-                        deal=int(reply.deal),
+                        order=reply.order,
+                        deal=reply.deal,
                         reportedVolume=number(reply.volume, False),
                         reportedPrice=number(reply.price, False),
                     )
-                    if code in REJECT and not reply.order and not reply.deal:
+                    if (
+                        code in REJECT
+                        and not reply.order
+                        and not reply.deal
+                        and D(result["reportedVolume"]) == 0
+                        and D(result["reportedPrice"]) == 0
+                    ):
                         self._flat()
                         result["state"] = "REJECTED"
                     elif code in (10008, 10009, 10010) and reply.order:
@@ -379,6 +400,19 @@ class DemoExecutor:
         if len(matches) != 1:
             raise ValueError("No unique broker order")
         order = matches[0]
+        if (
+            type(order.ticket) is not int
+            or order.ticket <= 0
+            or type(order.state) is not int
+            or type(order.time_setup_msc) is not int
+            or order.time_setup_msc != prior.get("brokerAt", order.time_setup_msc)
+            or prior.get("retcode") in REJECT
+        ):
+            raise ValueError("Inconsistent broker order")
+        requested = D(i.quantity)
+        remainder = D(number(order.volume_current, False))
+        if not 0 <= remainder <= requested:
+            raise ValueError("Invalid order remainder")
         result = {
             **prior,
             "order": order.ticket,
@@ -389,17 +423,32 @@ class DemoExecutor:
         if prior.get("deal") and not any(d.ticket == prior["deal"] for d in entries):
             raise ValueError("Reported deal not confirmed")
         if not entries:
-            if prior.get("filled") or prior.get("retcode") in (10009, 10010):
+            if (
+                prior.get("filled")
+                or prior.get("retcode") in (10009, 10010)
+                or D(prior.get("reportedVolume", "0")) != 0
+            ):
                 raise ValueError("Fill history not confirmed")
+            if positions or any(o.ticket != order.ticket for o in active):
+                return {**result, "state": "CONFLICT"}
             if not active and not positions:
                 if order.state == mt.ORDER_STATE_REJECTED:
                     return {**result, "state": "REJECTED"}
-                if order.state in (
-                    mt.ORDER_STATE_EXPIRED,
-                    mt.ORDER_STATE_CANCELED,
-                ) and D(number(order.volume_current, False)) == D(i.quantity):
+                if (
+                    order.state
+                    in (
+                        mt.ORDER_STATE_EXPIRED,
+                        mt.ORDER_STATE_CANCELED,
+                    )
+                    and remainder == requested
+                ):
                     return {**result, "state": "CANCELLED"}
-            return {**result, "state": "PENDING" if order in active else "UNKNOWN"}
+            pending = (
+                order in active
+                and order.state == mt.ORDER_STATE_PLACED
+                and remainder == requested
+            )
+            return {**result, "state": "PENDING" if pending else "UNKNOWN"}
         pid = entries[0].position_id
         if not pid or any(
             d.position_id != pid
@@ -469,8 +518,35 @@ class DemoExecutor:
                 "f",
             ),
         )
+        full = fills == requested
+        reported = D(prior.get("reportedVolume", "0"))
+        reported_price = D(prior.get("reportedPrice", "0"))
         if (
-            fills > D(i.quantity)
+            not 0 <= reported <= fills
+            or reported_price < 0
+            or (reported_price and not D(i.entryMin) <= reported_price <= D(i.entryMax))
+            or (
+                len(entries) == 1
+                and prior.get("deal")
+                and (reported != fills or reported_price != D(number(entries[0].price)))
+            )
+        ):
+            return {**result, "state": "CONFLICT"}
+        consistent_order = (
+            order.state == mt.ORDER_STATE_FILLED and not active
+            if full
+            else (
+                (order.state == mt.ORDER_STATE_PARTIAL and order in active)
+                or (
+                    order.state in (mt.ORDER_STATE_CANCELED, mt.ORDER_STATE_EXPIRED)
+                    and not active
+                )
+            )
+        )
+        if (
+            not consistent_order
+            or fills + remainder != requested
+            or fills > requested
             or exits > fills
             or any(
                 not D(i.entryMin) <= D(number(d.price)) <= D(i.entryMax)

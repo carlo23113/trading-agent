@@ -675,6 +675,10 @@ The optional [Windows account monitor](docs/runbooks/demo-bridge.md#dashboard-ac
 adds display-only demo balances, exposure counts, permission checks and
 a hypothetical price-loss example. It cannot enable execution.
 
+Phase 7 [offline reconciliation guards](docs/adr/0025-demo-reconciliation.md)
+cover stale journal writers, final account checks and unresolved order
+remainders. Broker acceptance remains pending.
+
 ## 21. Reference documentation
 
 Use official sources to verify current API behavior and dependency requirements during implementation:

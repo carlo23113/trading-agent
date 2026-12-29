@@ -159,6 +159,15 @@ Keep trading disabled. Use the reported code to narrow the problem.
 
 ## 5. Outstanding acceptance evidence
 
+The offline drills include changed permissions and exposure during estimates,
+malformed acknowledgements, stale journal writers and contradictory order
+remainders. A partial exit that leaves no position is insufficient to close
+the record while the entry remainder is unresolved. Compare the original
+volume against confirmed entry deals plus the remaining order volume and
+verify the [order state](https://www.mql5.com/en/docs/constants/tradingconstants/orderproperties)
+and [reported execution terms](https://www.mql5.com/en/docs/constants/structures/mqltraderesult).
+Keep UNKNOWN and CONFLICT locked for review. Do not resubmit.
+
 Stop here for the offline handoff. No connected Windows runner is configured. The existing [reader procedure](market.md) is a separate step requiring authorization. The execution factory is unmounted. Production owner authentication, private executor mTLS hosting, DEMO risk reservations and a signed control-plane dispatcher still require integration. There is no web start button or automatic close/repair path in this package.
 
 For future supervised demo acceptance, record the following under an approved test plan.

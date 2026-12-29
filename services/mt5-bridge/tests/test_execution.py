@@ -32,6 +32,9 @@ class Rig:
             DEAL_ENTRY_IN=0,
             DEAL_ENTRY_OUT=1,
             ORDER_STATE_REJECTED=5,
+            ORDER_STATE_PLACED=1,
+            ORDER_STATE_PARTIAL=3,
+            ORDER_STATE_FILLED=4,
             ORDER_STATE_CANCELED=2,
             ORDER_STATE_EXPIRED=6,
         ).items():
@@ -124,12 +127,12 @@ class Rig:
         side = req["type"]
         self.order = NS(
             ticket=40,
-            state=4,
+            state=4 if vol == 0.1 else 2,
             symbol=self.i.symbol,
             type=side,
             magic=8101,
             volume_initial=0.1,
-            volume_current=0,
+            volume_current=round(0.1 - vol, 2),
             time_setup_msc=NOW,
             comment=req["comment"],
         )
@@ -465,12 +468,15 @@ def test_duplicate_race_and_conflicting_terms(rig: Rig):
 def test_pending_order_cancelled_only_by_history(rig: Rig):
     def pending(req):
         reply = rig.fill(req)
+        rig.order.state = rig.mt.ORDER_STATE_PLACED
+        rig.order.volume_current = 0.1
         rig.mt.orders_get.return_value = (rig.order,)
         rig.mt.history_orders_get.return_value = ()
         rig.mt.history_deals_get.return_value = ()
         rig.mt.positions_get.return_value = ()
         reply.retcode = 10008
         reply.deal = 0
+        reply.volume = reply.price = 0
         return reply
 
     rig.mt.order_send.side_effect = pending
@@ -637,3 +643,164 @@ def test_exit_must_appear_in_both_sources_and_drop_old_protection(rig: Rig):
     assert result["state"] == "CLOSED" and result["realizedNet"] == "11.20"
     assert "protected" not in result and "positionTicket" not in result
     rig.mt.order_send.assert_called_once()
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"retcode": 10019.5},
+        {"retcode": "10019"},
+        {"order": False},
+        {"deal": 0.1},
+        {"volume": 0.01},
+        {"price": 100.01},
+    ],
+)
+def test_ambiguous_rejection_keeps_lock(rig: Rig, change):
+    reply = dict(order=0, deal=0, volume=0, price=0, retcode=10019)
+    rig.mt.order_send.side_effect = lambda req: NS(**{**reply, **change})
+    assert rig.call()["state"] == "UNKNOWN"
+    rig.restart()
+    assert rig.call()["state"] == "UNKNOWN"
+    assert not rig.executor.journal.enabled()
+    rig.mt.order_send.assert_called_once()
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"state": 5},
+        {"state": 2},
+        {"volume_current": 0.04},
+        {"state": True},
+        {"time_setup_msc": NOW + 1},
+        {"ticket": 40.0},
+    ],
+)
+def test_invalid_order_history_blocks_confirmation(rig: Rig, change):
+    assert rig.call()["state"] == "FILLED"
+    rig.restart()
+    vars(rig.order).update(change)
+    result = rig.call("reconcile")
+    assert result["state"] in ("UNKNOWN", "CONFLICT")
+    assert "protected" not in result
+    assert not rig.executor.journal.enabled()
+    rig.mt.order_send.assert_called_once()
+
+
+def test_partial_exit_requires_proof_of_cancelled_remainder(rig: Rig):
+    rig.mt.order_send.side_effect = lambda req: rig.fill(req, 0.04)
+    assert rig.call()["state"] == "PARTIAL"
+    exit_deal = NS(
+        **{**vars(rig.deal), "ticket": 61, "order": 41, "entry": 1, "type": 1}
+    )
+    rig.mt.history_deals_get.return_value = (rig.deal, exit_deal)
+    rig.mt.positions_get.return_value = ()
+    rig.order.state = rig.mt.ORDER_STATE_PARTIAL
+    assert rig.call("reconcile")["state"] in ("UNKNOWN", "CONFLICT")
+    rig.order.state = rig.mt.ORDER_STATE_CANCELED
+    assert rig.call("reconcile")["state"] == "CLOSED"
+    assert not rig.executor.journal.enabled()
+    rig.mt.order_send.assert_called_once()
+
+
+def test_superseded_writer_cannot_replace_newer_evidence(rig: Rig):
+    old = rig.executor
+    initial = rig.call()
+    newer = DemoExecutor(rig.reader, rig.policy, rig.path, KEY)
+    try:
+        rig.pos.sl = 0
+        latest = newer.handle(*rig.signed("reconcile"))
+        assert latest["state"] == "UNPROTECTED"
+        with pytest.raises(PermissionError):
+            old.journal.record(rig.i, initial, NOW)
+        assert newer.journal.lookup(rig.i) == latest
+        assert not newer.journal.enabled()
+        rig.mt.order_send.assert_called_once()
+    finally:
+        newer.journal.db.close()
+
+
+@pytest.mark.parametrize(
+    "name,value", [("volume", 0.2), ("volume", 0.01), ("price", 100.04), ("price", 0)]
+)
+def test_reply_must_agree_with_single_deal(rig: Rig, name, value):
+    def inconsistent(req):
+        reply = rig.fill(req)
+        setattr(reply, name, value)
+        return reply
+
+    rig.mt.order_send.side_effect = inconsistent
+    assert rig.call()["state"] == "CONFLICT"
+    rig.restart()
+    assert rig.call("reconcile")["state"] == "CONFLICT"
+    assert not rig.executor.journal.enabled()
+    rig.mt.order_send.assert_called_once()
+
+
+@pytest.mark.parametrize("step", [1, 2, 3])
+def test_slow_calculation_expires_quote_before_send(rig: Rig, step):
+    def delayed(*args):
+        if rig.mt.order_calc_margin.call_count == step:
+            rig.now += 1001
+        return 100
+
+    rig.mt.order_calc_margin.side_effect = delayed
+    if step == 3:
+        assert rig.call()["stage"] == "GUARD"
+    else:
+        with pytest.raises(PermissionError):
+            rig.call()
+    if step == 1:
+        rig.mt.order_check.assert_not_called()
+    rig.mt.order_send.assert_not_called()
+    assert not rig.executor.journal.enabled()
+
+
+@pytest.mark.parametrize(
+    "field,value", [("tradeapi_disabled", None), ("trade_allowed", 1)]
+)
+def test_non_boolean_terminal_permissions_fail_closed(rig: Rig, field, value):
+    setattr(rig.mt.terminal_info.return_value, field, value)
+    with pytest.raises(PermissionError):
+        rig.call()
+    rig.mt.order_send.assert_not_called()
+
+
+def test_active_partial_remainder_stays_locked(rig: Rig):
+    def partial(req):
+        reply = rig.fill(req, 0.04)
+        rig.order.state = rig.mt.ORDER_STATE_PARTIAL
+        rig.mt.history_orders_get.return_value = ()
+        rig.mt.orders_get.return_value = (rig.order,)
+        return reply
+
+    rig.mt.order_send.side_effect = partial
+    result = rig.call()
+    assert result["state"] == "PARTIAL" and result["remainderPending"]
+    rig.order.volume_current = 0.01
+    assert rig.call("reconcile")["state"] == "CONFLICT"
+    assert not rig.executor.journal.enabled()
+    rig.mt.order_send.assert_called_once()
+
+
+@pytest.mark.parametrize("fault", ["position", "permissions", "margin", "lease"])
+def test_final_estimate_rechecks_terminal_before_dispatch(rig: Rig, fault):
+    def change(*args):
+        if rig.mt.order_calc_margin.call_count == 3:
+            if fault == "position":
+                rig.mt.positions_get.return_value = (NS(ticket=123),)
+            elif fault == "permissions":
+                rig.mt.terminal_info.return_value.tradeapi_disabled = True
+            elif fault == "margin":
+                rig.mt.account_info.return_value = NS(
+                    **{**vars(rig.account), "margin_free": 9000}
+                )
+            else:
+                rig.executor.until = 0
+        return 100
+
+    rig.mt.order_calc_margin.side_effect = change
+    assert rig.call()["stage"] == "GUARD"
+    assert not rig.executor.journal.enabled()
+    rig.mt.order_send.assert_not_called()
