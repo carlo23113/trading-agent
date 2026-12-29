@@ -82,6 +82,7 @@ export async function demoReservation(db: Client, request: unknown) {
       reserve && approval
         ? Math.min(
             approval.intent.expiresAt,
+            approval.authentication.expiresAt,
             approval.assessment.quotedAt + 3001,
             approval.assessment.accountAt + 3001,
           )

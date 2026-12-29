@@ -3,6 +3,7 @@ import { approvalBytes } from "../packages/trading-domain/demo-approval";
 
 export function syntheticApproval(now: number, symbol = "XAUUSD.demo") {
   const owner = generateKeyPairSync("ed25519"),
+    issuer = generateKeyPairSync("ed25519"),
     risk = generateKeyPairSync("ed25519");
   const scope = {
     mode: "DEMO",
@@ -16,6 +17,10 @@ export function syntheticApproval(now: number, symbol = "XAUUSD.demo") {
   };
   const pins = {
     ...scope,
+    issuer: issuer.publicKey
+      .export({ format: "der", type: "spki" })
+      .toString("hex"),
+    subject: "e".repeat(64),
     maxLots: "0.1",
     minFreeMargin: "500",
     maxLoss: "25",
@@ -65,16 +70,31 @@ export function syntheticApproval(now: number, symbol = "XAUUSD.demo") {
     remainingPeak: "300",
     remainingAggregate: "50",
   };
+  const authentication = {
+    source: "SYNTHETIC",
+    role: "OWNER",
+    mfa: true,
+    subject: pins.subject,
+    authenticatedAt: now - 1000,
+    expiresAt: now + 59000,
+  };
   function approve(
     changes: Partial<typeof intent> = {},
     observations: Partial<typeof assessment> = {},
+    auth: Partial<typeof authentication> = {},
   ) {
     const payload = {
+      authentication: { ...authentication, ...auth },
       intent: { ...intent, ...changes },
       assessment: { ...assessment, ...observations },
     };
     return {
       ...payload,
+      issuerSignature: sign(
+        null,
+        approvalBytes("issuer", { ...payload, owner: pins.owner }),
+        issuer.privateKey,
+      ).toString("hex"),
       ownerSignature: sign(
         null,
         approvalBytes("owner", payload),

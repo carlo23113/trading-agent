@@ -75,3 +75,47 @@ it.each([
 ])("blocks unsafe signed evidence %o", (change) => {
   expect(() => verifyApproval(approve({}, change), pins, 1, now)).toThrow();
 });
+
+it.each([
+  { role: "VIEWER" },
+  { mfa: false },
+  { subject: "a".repeat(64) },
+  { authenticatedAt: now + 1 },
+  { expiresAt: now },
+  { expiresAt: now + 59001 },
+  { source: "DEMO_BROKER" },
+])("rejects invalid signed owner authentication %o", (auth) => {
+  expect(() => verifyApproval(approve({}, {}, auth), pins, 1, now)).toThrow();
+});
+it("rejects issuer substitution, missing proofs and cross-intent replay", () => {
+  const proof = approve();
+  for (const issuer of [
+    pins.owner,
+    pins.risk,
+    syntheticApproval(now).pins.issuer,
+  ]) {
+    expect(() => verifyApproval(proof, { ...pins, issuer }, 1, now)).toThrow();
+  }
+  for (const issuerSignature of [
+    undefined,
+    proof.ownerSignature,
+    approve({ intentId: "f".repeat(64) }).issuerSignature,
+  ]) {
+    expect(() =>
+      verifyApproval({ ...proof, issuerSignature }, pins, 1, now),
+    ).toThrow();
+  }
+  const short = approve({}, {}, { expiresAt: now + 100 });
+  expect(verifyApproval(short, pins, 1, now + 99)).toEqual(short);
+  expect(() => verifyApproval(short, pins, 1, now + 100)).toThrow(
+    "Invalid owner authentication",
+  );
+  expect(() =>
+    verifyApproval(
+      { ...short, ownerSignature: proof.ownerSignature },
+      pins,
+      1,
+      now,
+    ),
+  ).toThrow();
+});

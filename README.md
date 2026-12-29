@@ -679,7 +679,7 @@ Phase 7 [offline reconciliation guards](docs/adr/0025-demo-reconciliation.md)
 cover stale journal writers, final account checks and unresolved order
 remainders. Broker acceptance remains pending.
 
-Phase 7 [demo reservations](docs/adr/0026-demo-authority.md) require two signed approvals over synthetic evidence. The executor remains disconnected. [XAUUSDm preflight](docs/adr/0027-demo-symbol.md) is tested with mocks only.
+Phase 7 [demo reservations](docs/adr/0026-demo-authority.md) require signed owner and risk approvals plus [independent synthetic owner authentication](docs/adr/0028-demo-owner.md). The executor remains disconnected. [XAUUSDm preflight](docs/adr/0027-demo-symbol.md) is tested with mocks only.
 
 ## 21. Reference documentation
 

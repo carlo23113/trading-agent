@@ -24,13 +24,15 @@ export const Pins = z
   .strictObject({
     ...binding,
     owner: publicKey,
+    subject: hash,
+    issuer: publicKey,
     risk: publicKey,
     maxLoss: amount,
     minFreeMargin: amount,
     maxLots: amount,
     maxMargin: amount,
   })
-  .refine((p) => p.owner !== p.risk);
+  .refine((p) => new Set([p.owner, p.risk, p.issuer]).size === 3);
 const intent = z.strictObject({
   ...binding,
   operation: z.literal("OPEN"),
@@ -70,7 +72,18 @@ const assessment = z.strictObject({
   remainingAggregate: amount,
 });
 const signature = z.string().regex(/^[a-f0-9]{128}$/);
+export const ownerFreshMs = 60000;
+const authentication = z.strictObject({
+  source: z.literal("SYNTHETIC"),
+  role: z.literal("OWNER"),
+  mfa: z.literal(true),
+  subject: hash,
+  authenticatedAt: time,
+  expiresAt: time,
+});
 export const Approval = z.strictObject({
+  authentication,
+  issuerSignature: signature,
   intent,
   assessment,
   ownerSignature: signature,
@@ -78,9 +91,12 @@ export const Approval = z.strictObject({
 });
 
 // Distinct domains prevent reusing a risk attestation as operator consent.
-export function approvalBytes(role: "owner" | "risk", payload: unknown) {
+export function approvalBytes(
+  role: "owner" | "risk" | "issuer",
+  payload: unknown,
+) {
   return Buffer.from(
-    "demo-reservation-v1/" + role + "/" + digest(payload),
+    "demo-reservation-v2/" + role + "/" + digest(payload),
     "ascii",
   );
 }
@@ -108,19 +124,35 @@ export function verifyApproval(
     [a.accountAt, a.quotedAt].some((t) => t > i.issuedAt || now - t > 3000)
   )
     throw Error("Expired demo approval");
-  for (const role of ["owner", "risk"] as const) {
+  const auth = approval.authentication;
+  if (
+    auth.subject !== pins.subject ||
+    auth.authenticatedAt > i.issuedAt ||
+    auth.expiresAt <= now ||
+    auth.expiresAt - auth.authenticatedAt > ownerFreshMs
+  )
+    throw Error("Invalid owner authentication");
+  const payload = { intent: i, assessment: a, authentication: auth };
+  for (const role of ["issuer", "owner", "risk"] as const) {
     const key = createPublicKey({
       key: Buffer.from(pins[role], "hex"),
       type: "spki",
       format: "der",
     });
     const proof =
-      role === "owner" ? approval.ownerSignature : approval.riskSignature;
+      role === "issuer"
+        ? approval.issuerSignature
+        : role === "owner"
+          ? approval.ownerSignature
+          : approval.riskSignature;
     if (
       key.asymmetricKeyType !== "ed25519" ||
       !verify(
         null,
-        approvalBytes(role, { intent: i, assessment: a }),
+        approvalBytes(
+          role,
+          role === "issuer" ? { ...payload, owner: pins.owner } : payload,
+        ),
         key,
         Buffer.from(proof, "hex"),
       )

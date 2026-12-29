@@ -6,7 +6,7 @@ import { connection } from "../packages/storage/risk";
 import { demoReservation } from "../packages/storage/demo-reservations";
 import { syntheticApproval } from "./demo-approval.fixture";
 
-for (const drill of ["race", "stop", "expiry"]) {
+for (const drill of ["race", "stop", "expiry", "auth expiry"]) {
   test("synthetic demo reservation " + drill, async () => {
     startup();
     const a = await connection(),
@@ -36,9 +36,30 @@ for (const drill of ["race", "stop", "expiry"]) {
       await a.query("INSERT INTO demo_authorities VALUES ('demo-1',$1)", [
         pins,
       ]);
+      if (drill === "auth expiry") {
+        const approval = approve({}, {}, { expiresAt: now + 700 });
+        expect(await demoReservation(a, { type: "HOLD", approval })).toBe(
+          "HELD",
+        );
+        await b.query("SELECT pg_sleep(0.75)");
+        await expect(
+          demoReservation(b, { type: "CONSUME", approval }),
+        ).rejects.toThrow("Invalid owner authentication");
+        await expect(demoReservation(b, { type: "EXPIRE" })).rejects.toThrow(
+          "No expired",
+        );
+        expect(await demoReservation(a, { type: "STOP" })).toBe("STOPPED");
+        return;
+      }
       const first = approve(drill === "expiry" ? { expiresAt: now + 600 } : {});
       const hold = { type: "HOLD", approval: first };
       const consume = { ...hold, type: "CONSUME" };
+      await expect(
+        demoReservation(a, {
+          ...hold,
+          approval: { ...first, issuerSignature: first.ownerSignature },
+        }),
+      ).rejects.toThrow("Invalid demo authorization");
       await expect(demoReservation(a, consume)).rejects.toThrow("No matching");
       if (drill === "race") {
         const other = approve({
