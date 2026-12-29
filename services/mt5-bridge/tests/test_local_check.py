@@ -68,7 +68,8 @@ def test_offline_loopback(monkeypatch, capsys):
 
 
 @pytest.mark.parametrize(
-    "args", [[], ["--demo"], ["--save-identity"], ["--demo", "--offline"]]
+    "args",
+    [[], ["--demo"], ["--monitor"], ["--save-identity"], ["--demo", "--offline"]],
 )
 def test_no_unattended_demo(monkeypatch, args):
     monkeypatch.setenv("CI", "1")

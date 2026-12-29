@@ -40,6 +40,84 @@ export const DemoChart = z.strictObject({
   series: z.record(intervals, z.array(displayBar).min(2).max(49)),
 });
 export type Feed = z.infer<typeof DemoChart>;
+const money = z.string().regex(/^-?(?:0|[1-9]\d{0,13})(?:\.\d{1,10})?$/);
+export const DemoAccount = z.strictObject({
+  source: z.literal("DEMO_BROKER"),
+  symbol: z.literal("XAUUSDm"),
+  currency: z.literal("USD"),
+  executionEnabled: z.literal(false),
+  tickMs: z.int().positive(),
+  balance: money,
+  equity: money,
+  margin: money,
+  freeMargin: money,
+  positions: z.int().nonnegative(),
+  orders: z.int().nonnegative(),
+  volumeMin: price,
+  volumeMax: price,
+  volumeStep: price,
+  tickSize: price,
+  tickLoss: price,
+  pythonRestriction: z.enum(["SET", "NOT_SET", "UNKNOWN", "CHANGED"]),
+  checks: z.strictObject({
+    usdHedging: z.boolean(),
+    flat: z.boolean(),
+    marketExecution: z.boolean(),
+    fillOrKill: z.boolean(),
+    attachedProtection: z.boolean(),
+    fullSymbolMode: z.boolean(),
+    automatedTradingOff: z.boolean(),
+    externalPythonTradingOff: z.boolean(),
+  }),
+});
+export function accountView(raw: unknown, now: number) {
+  const row = DemoAccount.parse(raw);
+  const { checks, positions, orders, tickMs } = row;
+  const flat =
+    positions === 0 &&
+    orders === 0 &&
+    new Decimal(row.margin).isZero() &&
+    new Decimal(row.balance).eq(row.equity);
+  if (
+    !Number.isSafeInteger(now) ||
+    tickMs > now ||
+    now - tickMs >= 3000 ||
+    new Decimal(row.margin).isNegative() ||
+    checks.flat !== flat ||
+    checks.externalPythonTradingOff !== (row.pythonRestriction === "SET") ||
+    new Decimal(row.volumeMin).gt(row.volumeMax)
+  )
+    throw Error("Invalid demo observation");
+  return row;
+}
+export const DemoPreview = z.strictObject({
+  lots: price,
+  loss: money,
+  budget: money,
+});
+export function demoPreview(row: z.infer<typeof DemoAccount>) {
+  // A fixed educational example, independent of any trade or order intent.
+  if (!row.checks.flat || !row.checks.usdHedging || row.positions || row.orders)
+    return null;
+  const D = Decimal.clone({ precision: 60 });
+  const budget = new D(row.equity).div(400).toDecimalPlaces(2, D.ROUND_FLOOR);
+  const lossPerLot = new D(row.tickLoss).times(100);
+  const step = new D(row.volumeStep);
+  const minimum = new D(row.volumeMin);
+  if (!budget.isPositive() || !minimum.mod(step).isZero()) return null;
+  const lots = D.min(budget.div(lossPerLot), row.volumeMax)
+    .div(step)
+    .floor()
+    .times(step);
+  if (lots.lt(minimum)) return null;
+  const loss = lots.times(lossPerLot).toDecimalPlaces(2, D.ROUND_CEIL);
+  if (loss.gt(budget)) return null;
+  return DemoPreview.parse({
+    lots: lots.toFixed(),
+    loss: loss.toFixed(2),
+    budget: budget.toFixed(2),
+  });
+}
 const widths = { M5: 300, M15: 900, H1: 3600, H4: 14400 };
 export function parseFeed(input: unknown, now: number): Feed {
   const { series, ...info } = wire.parse(input);

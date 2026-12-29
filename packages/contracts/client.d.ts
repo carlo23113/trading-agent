@@ -152,6 +152,45 @@ export interface paths {
                                     }[];
                                 };
                             } | null;
+                            account?: {
+                                /** @constant */
+                                source: "DEMO_BROKER";
+                                /** @constant */
+                                symbol: "XAUUSDm";
+                                /** @constant */
+                                currency: "USD";
+                                /** @constant */
+                                executionEnabled: false;
+                                tickMs: number;
+                                balance: string;
+                                equity: string;
+                                margin: string;
+                                freeMargin: string;
+                                positions: number;
+                                orders: number;
+                                volumeMin: string;
+                                volumeMax: string;
+                                volumeStep: string;
+                                tickSize: string;
+                                tickLoss: string;
+                                /** @enum {string} */
+                                pythonRestriction: "SET" | "NOT_SET" | "UNKNOWN" | "CHANGED";
+                                checks: {
+                                    usdHedging: boolean;
+                                    flat: boolean;
+                                    marketExecution: boolean;
+                                    fillOrKill: boolean;
+                                    attachedProtection: boolean;
+                                    fullSymbolMode: boolean;
+                                    automatedTradingOff: boolean;
+                                    externalPythonTradingOff: boolean;
+                                };
+                            };
+                            preview?: {
+                                lots: string;
+                                loss: string;
+                                budget: string;
+                            } | null;
                             control?: {
                                 /** @enum {string} */
                                 state: "ON" | "OFF" | "LIMIT" | "FAILED";

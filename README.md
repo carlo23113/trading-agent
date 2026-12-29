@@ -671,6 +671,10 @@ root file through a private reference. See [ADR 0022](docs/adr/0022-windows-revi
 
 The read-only demo check reports allowlisted [failure codes](docs/runbooks/demo-bridge.md#diagnostic-unavailable).
 
+The optional [Windows account monitor](docs/runbooks/demo-bridge.md#dashboard-account-monitor)
+adds display-only demo balances, exposure counts, permission checks and
+a hypothetical price-loss example. It cannot enable execution.
+
 ## 21. Reference documentation
 
 Use official sources to verify current API behavior and dependency requirements during implementation:

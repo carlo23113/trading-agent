@@ -2,6 +2,8 @@ from collections.abc import Callable
 from datetime import UTC, datetime
 from decimal import Decimal
 from enum import StrEnum
+from pathlib import PureWindowsPath
+import re
 from hashlib import sha256
 from threading import RLock
 from typing import Any, Literal, Protocol
@@ -126,7 +128,14 @@ class DemoReads:
                 raise DiagnosticError(Reason.SYMBOL)
             result = self._read(kind, tf, count, account, info)
             _, final = self._verified_state()
-            if kind == "demo-check" and isinstance(result, dict):
+            if kind in ("demo-check", "monitor") and isinstance(result, dict):
+                if kind == "monitor":
+                    folder = PureWindowsPath(initial.data_path).name
+                    if initial.data_path != final.data_path or not re.fullmatch(
+                        "[a-fA-F0-9]{32}", folder
+                    ):
+                        raise DiagnosticError(Reason.IDENTITY)
+                    result["_folder"] = folder.upper()
                 before = getattr(initial, "tradeapi_disabled", None)
                 after = getattr(final, "tradeapi_disabled", None)
                 if type(before) is not bool or type(after) is not bool:
@@ -151,7 +160,7 @@ class DemoReads:
         self, kind: str, tf: str, count: int, account: Any, info: Any
     ) -> dict[str, Any] | list[dict[str, Any]]:
         symbol = self.expected.symbol
-        if kind == "demo-check":
+        if kind in ("demo-check", "monitor"):
             spec = self._read("instruments", tf, count, account, info)
             if not isinstance(spec, dict):
                 raise ValueError("Invalid contract")
@@ -159,11 +168,13 @@ class DemoReads:
             if not isinstance(quote, dict):
                 raise ValueError("Invalid quote")
             market_with_sl_tp = 1 | 16 | 32
+            positions = self.mt.positions_get()
+            orders = self.mt.orders_get()
             checks = dict(
                 usdHedging=account.currency == "USD"
                 and account.margin_mode == self.mt.ACCOUNT_MARGIN_MODE_RETAIL_HEDGING,
-                flat=self.mt.positions_get() == ()
-                and self.mt.orders_get() == ()
+                flat=positions == ()
+                and orders == ()
                 and Decimal(number(account.margin, False)) == 0
                 and Decimal(number(account.balance)) == Decimal(number(account.equity)),
                 marketExecution=info.trade_exemode
@@ -173,6 +184,35 @@ class DemoReads:
                 == market_with_sl_tp,
                 fullSymbolMode=info.trade_mode == self.mt.SYMBOL_TRADE_MODE_FULL,
             )
+            if kind == "monitor":
+                if (
+                    symbol != "XAUUSDm"
+                    or account.currency != "USD"
+                    or not isinstance(positions, tuple)
+                    or not isinstance(orders, tuple)
+                    or account.margin < 0
+                ):
+                    raise DiagnosticError(Reason.READ)
+                return dict(
+                    _tick_ms=quote["sequence"],
+                    tickMs=quote["sequence"],
+                    source="DEMO_BROKER",
+                    symbol=symbol,
+                    currency="USD",
+                    executionEnabled=False,
+                    balance=number(account.balance, False),
+                    equity=number(account.equity, False),
+                    freeMargin=number(account.margin_free, False),
+                    margin=number(account.margin, False),
+                    positions=len(positions),
+                    orders=len(orders),
+                    checks=checks,
+                    volumeMin=spec["volumeMin"],
+                    volumeMax=spec["volumeMax"],
+                    volumeStep=spec["volumeStep"],
+                    tickSize=spec["tickSize"],
+                    tickLoss=number(info.trade_tick_value_loss),
+                )
             return dict(
                 _tick_ms=quote["sequence"],
                 mode="DEMO",

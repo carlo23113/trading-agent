@@ -114,6 +114,35 @@ Only on a separately authorized and configured [Windows reader](market.md), requ
 
 The offline reconciliation tests compare [MT5 interval and position deal history](https://www.mql5.com/en/docs/python_metatrader5/mt5historydealsget_py), including previously recorded deal terms. Unconfirmed results drop prior protection claims and keep entry locks. Realized net sums reported profit, commission, swap and fee on confirmed position deals. Separate account adjustments are outside this calculation.
 
+### Dashboard account monitor
+
+Start the Windows chart indicator and WSL dashboard first. Use the dedicated
+demo-only terminal, exact XAUUSDm symbol, saved identity and disabled Algo
+Trading. From services/mt5-bridge in Windows PowerShell run
+
+```powershell
+.\.venv\Scripts\python.exe -m app.local_check --monitor
+```
+
+Confirm with DEMO only after verifying the selected account. Leave this
+single process open. Ctrl+C stops it. Never enable trading to clear a warning.
+The monitor uses the in-process reader and does not start a network service.
+It does not need the one-time TLS diagnostic to stay open.
+
+On a private single-user laptop, the dashboard can now show USD balance,
+equity, margin, free margin and account-wide counts of positions and pending
+orders. Other local processes with dashboard access can see these values.
+The transient file lives under %LOCALAPPDATA%\GoldDemoMonitor. Normal exit
+removes it. A crash can leave a file that expires after three seconds.
+If the panel is unavailable, check both feeds, the terminal data folder,
+clock and monitor console. Restart the monitor after an identity change.
+The indicator itself does not identify the account. Use only one dedicated
+demo account in this terminal.
+
+The illustration uses 100 adverse ticks, 0.25% of equity, reported tick
+loss and legal volume steps. It excludes costs and margin constraints.
+It never grants risk approval. A passing panel cannot authorize execution.
+
 ### Diagnostic unavailable
 
 Keep trading disabled. Use the reported code to narrow the problem.

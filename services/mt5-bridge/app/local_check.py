@@ -22,7 +22,7 @@ import uvicorn
 from fastapi import FastAPI
 
 from .adapter import DemoReads, DiagnosticError, Identity, Reason
-from .main import connected_reader, create_app
+from .main import connected_reader, connected_terminal, create_app
 from .windows_check import checks
 
 
@@ -334,8 +334,50 @@ def demo_identity(root: Path, profile: Path) -> tuple[str, str]:
     return selected
 
 
+def publish(reader: DemoReads, directory: Path) -> None:
+    """Publish a bounded display snapshot without exposing the terminal API."""
+    target: Path | None = None
+    print("Read-only XAUUSDm demo monitor. Press Ctrl+C to stop.", flush=True)
+    try:
+        while True:
+            try:
+                row = reader.read("monitor")
+                if not isinstance(row, dict):
+                    raise DiagnosticError(Reason.READ)
+                folder = row.pop("_folder")
+                if not re.fullmatch("[A-F0-9]{32}", folder):
+                    raise DiagnosticError(Reason.IDENTITY)
+                path = directory / (folder + ".json")
+                if target is not None and target != path:
+                    raise DiagnosticError(Reason.IDENTITY)
+                target = path
+                with tempfile.NamedTemporaryFile(
+                    dir=directory, delete=False, mode="w", encoding="ascii"
+                ) as tmp:
+                    json.dump(row, tmp, allow_nan=False)
+                try:
+                    os.replace(tmp.name, path)
+                finally:
+                    Path(tmp.name).unlink(missing_ok=True)
+            except DiagnosticError as exc:
+                if exc.reason not in (
+                    Reason.MISSING,
+                    Reason.STALE,
+                    Reason.FUTURE,
+                    Reason.EXPIRED,
+                ):
+                    raise
+                if target:
+                    target.unlink(missing_ok=True)
+            time.sleep(1)
+    finally:
+        if target:
+            target.unlink(missing_ok=True)
+
+
 def main() -> int:
-    demo = sys.argv[1:] == ["--demo"]
+    monitor = sys.argv[1:] == ["--monitor"]
+    demo = sys.argv[1:] == ["--demo"] or monitor
     save = sys.argv[1:] == ["--save-identity"]
     if sys.argv[1:] != ["--offline"] and not (demo or save):
         return 2
@@ -359,9 +401,10 @@ def main() -> int:
         print("Saved local demo identity. No terminal connection made.")
         return 0
     token = secrets.token_urlsafe(48)
-    with tempfile.TemporaryDirectory(prefix="gold-reader-") as directory:
-        root = Path(directory)
-        provision(root)
+    with tempfile.TemporaryDirectory(prefix="gold-reader-") as scratch:
+        root = Path(scratch)
+        if not monitor:
+            provision(root)
         if demo:
             try:
                 login, server = demo_identity(
@@ -373,7 +416,12 @@ def main() -> int:
                 )
             if (
                 input(
-                    "Dedicated demo only, Algo Trading off. Check Python restriction without enabling trading. Type DEMO: "
+                    (
+                        "Show demo balances and exposure on the local dashboard until Ctrl+C. "
+                        if monitor
+                        else ""
+                    )
+                    + "Dedicated demo only, Algo Trading off. Type DEMO: "
                 )
                 != "DEMO"
             ):
@@ -392,8 +440,23 @@ def main() -> int:
                 BRIDGE_KEY=str(root / "server.key"),
                 BRIDGE_CLIENT_CA=str(root / "ca.pem"),
             )
-            if not all(checks().values()):
+            host = checks()
+            if monitor:
+                host.pop("tlsFilesPresent")
+            if not all(host.values()):
                 raise DiagnosticError(Reason.HOST)
+            if monitor:
+                directory = identity_file().parent.parent / "GoldDemoMonitor"
+                if directory.is_symlink() or directory.is_junction():
+                    raise DiagnosticError(Reason.HOST)
+                directory.mkdir(exist_ok=True)
+                restrict_directory(directory)
+                with connected_terminal() as reader:
+                    try:
+                        publish(reader, directory)
+                    except KeyboardInterrupt:
+                        return 0
+                return 1
             with connected_reader() as app:
                 try:
                     result = probe(app, root, token, True)

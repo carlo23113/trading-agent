@@ -10,8 +10,15 @@ import {
   ServiceUnavailableException,
 } from "@nestjs/common";
 import { FixtureReader } from "./auth";
-import { HistoryQuery } from "../../../packages/contracts/mac-feed";
-import { localFeed, loadHistory } from "../../../packages/storage/mac-feed";
+import {
+  HistoryQuery,
+  demoPreview,
+} from "../../../packages/contracts/mac-feed";
+import {
+  localFeed,
+  loadHistory,
+  localAccount,
+} from "../../../packages/storage/mac-feed";
 import { demoResearch } from "../../../packages/storage/demo";
 export { readLocalFeed } from "../../../packages/storage/mac-feed";
 @Controller("market")
@@ -39,8 +46,17 @@ export class MacFeedController {
       latestBea(feed.timeMs).catch(() => null),
       journal().catch(() => null),
     ]);
+    const account =
+      feed.symbol === "XAUUSDm" ? await localAccount().catch(() => null) : null;
     return Date.now() - feed.timeMs < 3000
-      ? { feed, research, bea, auto, control: control() }
+      ? {
+          feed,
+          research,
+          bea,
+          auto,
+          control: control(),
+          ...(account ? { account, preview: demoPreview(account) } : {}),
+        }
       : { feed: null };
   }
 }

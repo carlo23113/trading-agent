@@ -118,6 +118,35 @@ test("moves from historical replay to read-only demo data and labels feed loss",
       json: online
         ? {
             feed: { ...feed, timeMs: Date.now() },
+            account: {
+              source: "DEMO_BROKER",
+              symbol: "XAUUSDm",
+              currency: "USD",
+              executionEnabled: false,
+              tickMs: Date.now(),
+              balance: "1234.56",
+              equity: "1234.56",
+              freeMargin: "1234.56",
+              margin: "0",
+              positions: 0,
+              orders: 0,
+              volumeMin: "0.01",
+              volumeStep: "0.01",
+              volumeMax: "5",
+              tickSize: "0.01",
+              tickLoss: "1",
+              pythonRestriction: "NOT_SET",
+              checks: {
+                usdHedging: true,
+                flat: true,
+                marketExecution: true,
+                fillOrKill: true,
+                attachedProtection: true,
+                fullSymbolMode: true,
+                automatedTradingOff: true,
+                externalPythonTradingOff: false,
+              },
+            },
             control: { state },
             research,
             auto: {
@@ -167,6 +196,10 @@ test("moves from historical replay to read-only demo data and labels feed loss",
     page.getByRole("article", { name: "Decision journal" }),
   ).toHaveCount(0);
   await expect(page.getByText("Mock AI review · WAIT")).toBeVisible();
+  const panel = page.getByRole("article", { name: "Demo account monitor" });
+  await expect(panel).toContainText("1234.56");
+  await expect(panel).toContainText("NOT_SET");
+  await expect(panel).toContainText("Execution disabled");
   const history = page.getByRole("region", {
     name: "Automatic review history",
   });
@@ -205,6 +238,7 @@ test("moves from historical replay to read-only demo data and labels feed loss",
   await page.getByRole("button", { name: "H1", exact: true }).click();
   online = false;
   await expect(page.getByText(/Demo feed stale/)).toBeVisible();
+  await expect(panel).not.toContainText("1234.56");
   await expect(page.getByText("Mock AI review · WAIT")).toHaveCount(0);
   await expect(
     page.getByRole("img", { name: "MT5 demo XAUUSD H1 candles" }),

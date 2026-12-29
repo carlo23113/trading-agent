@@ -1,6 +1,10 @@
 import { expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { parseFeed } from "../packages/contracts/mac-feed";
+import {
+  parseFeed,
+  accountView,
+  demoPreview,
+} from "../packages/contracts/mac-feed";
 import { windowsFeedFolder } from "../packages/storage/mac-feed";
 
 it("restricts WSL to one explicitly selected native terminal folder", () => {
@@ -20,6 +24,57 @@ it("restricts WSL to one explicitly selected native terminal folder", () => {
     expect(windowsFeedFolder(path)).toBeNull();
 });
 const now = Date.parse("2026-12-28T12:05:01.100Z");
+const account = {
+  source: "DEMO_BROKER",
+  symbol: "XAUUSDm",
+  currency: "USD",
+  executionEnabled: false,
+  tickMs: now,
+  balance: "1000",
+  equity: "1000",
+  freeMargin: "1000",
+  margin: "0",
+  positions: 0,
+  orders: 0,
+  volumeMin: "0.01",
+  volumeStep: "0.01",
+  volumeMax: "5",
+  tickSize: "0.01",
+  tickLoss: "1",
+  pythonRestriction: "NOT_SET",
+  checks: {
+    usdHedging: true,
+    flat: true,
+    marketExecution: true,
+    fillOrKill: true,
+    attachedProtection: true,
+    fullSymbolMode: true,
+    automatedTradingOff: true,
+    externalPythonTradingOff: false,
+  },
+};
+it.each([
+  { tickMs: now - 3000 },
+  { tickMs: now + 1 },
+  { login: 123 },
+  { executionEnabled: true },
+  { positions: 1 },
+  { pythonRestriction: "SET" },
+  { currency: "EUR" },
+  { margin: "-1" },
+])("blocks unsafe demo account observations %o", (change) => {
+  expect(() => accountView({ ...account, ...change }, now)).toThrow();
+});
+it("rounds a display example down and withholds it below the minimum or with exposure", () => {
+  const view = accountView(account, now);
+  expect(demoPreview(view)).toEqual({
+    lots: "0.02",
+    loss: "2.00",
+    budget: "2.50",
+  });
+  expect(demoPreview({ ...view, volumeMin: "0.03" })).toBeNull();
+  expect(demoPreview({ ...view, orders: 1 })).toBeNull();
+});
 function sample() {
   const series = Object.fromEntries(
     Object.entries({ M5: 300, M15: 900, H1: 3600, H4: 14400 }).map(

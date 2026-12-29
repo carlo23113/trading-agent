@@ -6,6 +6,7 @@ import { randomBytes } from "node:crypto";
 import { setTimeout as sleep } from "node:timers/promises";
 import {
   parseFeed,
+  accountView,
   historyPage,
   HistoryQuery,
   timeframes,
@@ -71,6 +72,20 @@ async function snapshot(dir: string) {
 export async function localFeed() {
   const dir = await folder();
   return dir ? snapshot(dir) : null;
+}
+export async function localAccount() {
+  if (process.platform !== "linux" || process.env.FIXTURE_E2E === "1")
+    return null;
+  const dir = await folder();
+  if (!dir) return null;
+  const [profile, tail] = dir.split("/AppData/Roaming/MetaQuotes/Terminal/");
+  const id = tail.split("/")[0].toUpperCase();
+  const base = join(profile, "AppData/Local/GoldDemoMonitor");
+  if ((await realpath(base)) !== base) return null;
+  return accountView(
+    await readFileData(join(base, id + ".json"), 4096),
+    Date.now(),
+  );
 }
 let pending = false;
 export async function loadHistory(query: unknown) {

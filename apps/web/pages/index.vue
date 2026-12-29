@@ -179,6 +179,9 @@ function releaseTime(value: string) {
   }).format(new Date(value));
 }
 const demo = shallowRef<Payload["feed"]>(null);
+const account = shallowRef<Payload["account"]>();
+const preview = shallowRef<Payload["preview"]>();
+let accountExpiry: ReturnType<typeof setTimeout> | undefined;
 const preferReplay = ref(false);
 const fresh = ref(false);
 const showingDemo = computed(() => !!demo.value && !preferReplay.value);
@@ -197,6 +200,9 @@ async function poll() {
   if (!switching.value && response?.control)
     monitor.value = response.control.state;
   const next = response?.feed;
+  clearTimeout(accountExpiry);
+  account.value = undefined;
+  preview.value = null;
   const age = next ? Date.now() - next.timeMs : Infinity;
   clearTimeout(expiry);
   clearTimeout(setupExpiry);
@@ -208,6 +214,23 @@ async function poll() {
     next.timeMs >= (demo.value?.timeMs ?? 0)
   ) {
     demo.value = next;
+    const view = response?.account;
+    const elapsed = view ? Date.now() - view.tickMs : Infinity;
+    if (
+      view &&
+      view.source === "DEMO_BROKER" &&
+      view.symbol === next.symbol &&
+      view.executionEnabled === false &&
+      elapsed >= 0 &&
+      elapsed < 3000
+    ) {
+      account.value = view;
+      preview.value = response?.preview;
+      accountExpiry = setTimeout(() => {
+        account.value = undefined;
+        preview.value = null;
+      }, 3000 - elapsed);
+    }
     bea.value = response?.bea ?? null;
     auto.value = response?.auto ?? null;
     research.value = response?.research ?? null;
@@ -232,6 +255,7 @@ onMounted(() => {
 });
 onBeforeUnmount(() => {
   disposed = true;
+  clearTimeout(accountExpiry);
   clearTimeout(timer);
   clearTimeout(expiry);
   clearTimeout(setupExpiry);
@@ -297,6 +321,11 @@ onBeforeUnmount(() => {
       </p>
       <p v-if="toggleError" role="alert">{{ toggleError }}</p>
     </section>
+    <DemoAccountPanel
+      v-if="showingDemo && demo?.symbol === 'XAUUSDm'"
+      :account="fresh ? account : undefined"
+      :preview="fresh ? preview : null"
+    />
     <article v-if="showingDemo && demo" aria-label="MT5 demo chart">
       <div class="ticker">
         <strong>{{ demo.symbol }}</strong> Bid {{ demo.bid }} · Ask

@@ -73,7 +73,7 @@ def create_app(reader: DemoReads, token: str) -> FastAPI:
 
 
 @contextmanager
-def connected_reader() -> Iterator[FastAPI]:
+def connected_terminal() -> Iterator[DemoReads]:
     env = os.environ
     if (
         sys.platform != "win32"
@@ -102,7 +102,6 @@ def connected_reader() -> Iterator[FastAPI]:
         raise RuntimeError("Expected terminal required")
     mt = importlib.import_module("MetaTrader5")
     reader = DemoReads(mt, expected, lambda: time_ns() // 1000000)
-    app = create_app(reader, env["BRIDGE_READER_TOKEN"])
     try:
         if not mt.initialize(
             str(path), login=expected.login, server=expected.server, timeout=5000
@@ -115,9 +114,18 @@ def connected_reader() -> Iterator[FastAPI]:
             reader.verify()
         except PermissionError:
             raise DiagnosticError(Reason.IDENTITY) from None
-        yield app
+        yield reader
     finally:
         mt.shutdown()
+
+
+@contextmanager
+def connected_reader() -> Iterator[FastAPI]:
+    token = os.environ["BRIDGE_READER_TOKEN"]
+    if len(token) < 32 or not token.isascii():
+        raise RuntimeError("Private service key required")
+    with connected_terminal() as reader:
+        yield create_app(reader, token)
 
 
 def serve() -> None:

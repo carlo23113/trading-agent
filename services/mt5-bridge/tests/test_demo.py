@@ -4,9 +4,76 @@ import pytest
 from fastapi.testclient import TestClient
 from app.adapter import DemoReads, Identity
 from app.main import create_app
+from app import local_check
+import json
 
 now = 1800000001000
 token = "f" * 40
+
+
+@pytest.mark.parametrize(
+    "fault", ["none", "missing", "switch", "expired", "nonusd", "badFolder"]
+)
+def test_monitor_snapshot(mt, tmp_path, monkeypatch, fault):
+    a = mt.account_info.return_value
+    a.margin_mode = 2
+    mt.ACCOUNT_MARGIN_MODE_RETAIL_HEDGING = 2
+    mt.SYMBOL_TRADE_EXECUTION_MARKET = 2
+    mt.SYMBOL_TRADE_MODE_FULL = 4
+    vars(mt.symbol_info.return_value).update(
+        name="XAUUSDm",
+        trade_exemode=2,
+        order_mode=49,
+        trade_mode=4,
+        trade_tick_value_loss=1,
+    )
+    terminal = mt.terminal_info.return_value
+    terminal.data_path = "a" * 32
+    terminal.trade_allowed = False
+    terminal.tradeapi_disabled = False
+    mt.positions_get.return_value = (NS(ticket=777),)
+    if fault == "missing":
+        mt.positions_get.return_value = None
+    if fault == "switch":
+        mt.account_info.side_effect = [a, NS(trade_mode=2)]
+    if fault == "nonusd":
+        a.currency = "EUR"
+    if fault == "expired":
+        mt.symbol_info_tick.return_value.time_msc = now - 3001
+    if fault == "badFolder":
+        terminal.data_path = "../escape"
+    reader = DemoReads(
+        mt,
+        Identity(mode="DEMO", login=123, server="sandbox", symbol="XAUUSDm"),
+        lambda: now,
+    )
+    if fault == "none":
+
+        def inspect(_):
+            raw = (tmp_path / ("A" * 32 + ".json")).read_text()
+            row = json.loads(raw)
+            assert (
+                row["positions"] == 1
+                and row["orders"] == 0
+                and not row["checks"]["flat"]
+            )
+            assert row["pythonRestriction"] == "NOT_SET" and not row["executionEnabled"]
+            assert row["freeMargin"] == "20"
+            assert all(
+                k not in raw
+                for k in ("login", "server", "ticket", "sandbox", "_folder")
+            )
+            raise KeyboardInterrupt
+
+        monkeypatch.setattr(local_check, "time", NS(sleep=inspect))
+        with pytest.raises(KeyboardInterrupt):
+            local_check.publish(reader, tmp_path)
+    else:
+        with pytest.raises((PermissionError, ValueError)):
+            reader.read("monitor")
+    assert not list(tmp_path.iterdir())
+    mt.order_send.assert_not_called()
+    mt.order_check.assert_not_called()
 
 
 @pytest.fixture

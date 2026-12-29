@@ -5,6 +5,8 @@ import {
   timeframes,
   AutoJournal,
   DemoChart,
+  DemoAccount,
+  DemoPreview,
   DemoResearch,
 } from "../packages/contracts/mac-feed";
 import { Summary, Trades } from "../packages/contracts/backtests";
@@ -93,6 +95,8 @@ save("openapi", {
             z.toJSONSchema(
               z.strictObject({
                 feed: DemoChart.nullable(),
+                account: DemoAccount.optional(),
+                preview: DemoPreview.nullable().optional(),
                 control: Control.optional(),
                 auto: AutoJournal.nullable().optional(),
                 bea: Bea.nullable().optional(),
