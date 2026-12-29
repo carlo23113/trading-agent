@@ -14,4 +14,4 @@ ANALYSIS_READ_TOKEN=$(node -p "require('node:crypto').randomBytes(32).toString('
 export ANALYSIS_READ_TOKEN
 port=8000
 if [ "${FIXTURE_E2E:-}" = 1 ]; then port=8300; fi
-exec concurrently -k "unset ANALYSIS_READ_TOKEN OPENAI_API_KEY; $web" "unset ANALYSIS_READ_TOKEN OPENAI_API_KEY; node dist/apps/api/src/main.js" "unset REVIEW_CONTROL_TOKEN MARKET_READ_TOKEN OPENAI_API_KEY; node dist/apps/worker/src/main.js" "unset REVIEW_CONTROL_TOKEN MARKET_READ_TOKEN; sh scripts/python-service.sh analysis uvicorn app.main:app --host 127.0.0.1 --port $port --no-access-log"
+exec concurrently --shell sh -k "unset ANALYSIS_READ_TOKEN OPENAI_API_KEY; $web" "unset ANALYSIS_READ_TOKEN OPENAI_API_KEY; node dist/apps/api/src/main.js" "unset REVIEW_CONTROL_TOKEN MARKET_READ_TOKEN OPENAI_API_KEY; node dist/apps/worker/src/main.js" "unset REVIEW_CONTROL_TOKEN MARKET_READ_TOKEN; sh scripts/python-service.sh analysis uvicorn app.main:app --host 127.0.0.1 --port $port --no-access-log"
