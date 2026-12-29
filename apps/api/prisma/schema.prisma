@@ -455,3 +455,30 @@ model OwnerChallenge {
   consumedAt DateTime? @map("consumed_at") @db.Timestamptz
   @@map("owner_challenges")
 }
+
+model OwnerCredential {
+  owner String @id
+  credentialId String @unique @map("credential_id")
+  publicKey Bytes @map("public_key")
+  counter BigInt
+  revoked Boolean @default(false)
+  sessions OwnerSession[]
+  @@map("owner_credentials")
+}
+
+model OwnerSession {
+  tokenHash String @id @map("token_hash")
+  owner String
+  credential OwnerCredential @relation(fields:[owner], references:[owner], onDelete:NoAction, onUpdate:NoAction)
+  authenticatedAt DateTime @default(dbgenerated("clock_timestamp()")) @map("authenticated_at") @db.Timestamptz
+  expiresAt DateTime @default(dbgenerated("(clock_timestamp() + '00:15:00'::interval)")) @map("expires_at") @db.Timestamptz
+  revoked Boolean @default(false)
+  @@map("owner_sessions")
+}
+
+model OwnerAuthEvent {
+  seq BigInt @id @default(autoincrement())
+  event String
+  occurredAt DateTime @default(dbgenerated("clock_timestamp()")) @map("occurred_at") @db.Timestamptz
+  @@map("owner_auth_events")
+}
