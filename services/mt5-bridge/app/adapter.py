@@ -22,6 +22,13 @@ class Reason(StrEnum):
     EXPIRED = "QUOTE_EXPIRED_DURING_READ"
     INVALID = "QUOTE_INVALID"
     READ = "EVIDENCE_UNAVAILABLE"
+    PERMISSIONS = "PERMISSIONS_UNSTABLE"
+    CONTRACT = "CONTRACT_UNSUPPORTED"
+    MARGIN = "MARGIN_CURRENCY_UNSUPPORTED"
+    ACCOUNT = "ACCOUNT_NOT_READY"
+    GRID = "INVALID_VOLUME_OR_PRICE_GRID"
+    MOVED = "QUOTE_CHANGED"
+    STATE = "ACCOUNT_OR_SPEC_CHANGED"
     TRANSPORT = "LOCAL_TRANSPORT"
 
 
@@ -40,6 +47,16 @@ class Identity(BaseModel):
 
 
 class Terminal(Protocol):
+    ORDER_TYPE_BUY: int
+    ORDER_TYPE_SELL: int
+
+    def order_calc_profit(
+        self, side: int, symbol: str, volume: float, entry: float, close: float
+    ) -> float | None: ...
+    def order_calc_margin(
+        self, side: int, symbol: str, volume: float, entry: float
+    ) -> float | None: ...
+
     ACCOUNT_TRADE_MODE_DEMO: int
     SYMBOL_TRADE_MODE_FULL: int
     SYMBOL_TRADE_EXECUTION_MARKET: int

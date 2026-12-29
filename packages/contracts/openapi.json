@@ -462,6 +462,45 @@
                           "type": "string",
                           "pattern": "^(?:0|[1-9]\\d{0,10})(?:\\.\\d{1,8})?$"
                         },
+                        "valuation": {
+                          "type": "object",
+                          "properties": {
+                            "tickMs": {
+                              "type": "integer",
+                              "exclusiveMinimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "quantity": {
+                              "type": "string",
+                              "pattern": "^(?:0|[1-9]\\d{0,10})(?:\\.\\d{1,8})?$"
+                            },
+                            "buyLoss": {
+                              "type": "string",
+                              "pattern": "^(?:0|[1-9]\\d{0,10})(?:\\.\\d{1,8})?$"
+                            },
+                            "sellLoss": {
+                              "type": "string",
+                              "pattern": "^(?:0|[1-9]\\d{0,10})(?:\\.\\d{1,8})?$"
+                            },
+                            "buyMargin": {
+                              "type": "string",
+                              "pattern": "^(?:0|[1-9]\\d{0,10})(?:\\.\\d{1,8})?$"
+                            },
+                            "sellMargin": {
+                              "type": "string",
+                              "pattern": "^(?:0|[1-9]\\d{0,10})(?:\\.\\d{1,8})?$"
+                            }
+                          },
+                          "required": [
+                            "tickMs",
+                            "quantity",
+                            "buyLoss",
+                            "sellLoss",
+                            "buyMargin",
+                            "sellMargin"
+                          ],
+                          "additionalProperties": false
+                        },
                         "pythonRestriction": {
                           "type": "string",
                           "enum": [

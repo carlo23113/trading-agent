@@ -344,6 +344,21 @@ def publish(reader: DemoReads, directory: Path) -> None:
                 row = reader.read("monitor")
                 if not isinstance(row, dict):
                     raise DiagnosticError(Reason.READ)
+                from .risk_check import risk_check
+
+                try:
+                    valuation = risk_check(reader, account_only=True)
+                    if valuation["tickMs"] == row["tickMs"]:
+                        row["valuation"] = dict(
+                            tickMs=valuation["tickMs"],
+                            quantity=valuation["quantity"],
+                            buyLoss=valuation["estimates"]["BUY"]["priceLoss"],
+                            sellLoss=valuation["estimates"]["SELL"]["priceLoss"],
+                            buyMargin=valuation["estimates"]["BUY"]["margin"],
+                            sellMargin=valuation["estimates"]["SELL"]["margin"],
+                        )
+                except (ValueError, ArithmeticError, PermissionError):
+                    pass
                 folder = row.pop("_folder")
                 if not re.fullmatch("[A-F0-9]{32}", folder):
                     raise DiagnosticError(Reason.IDENTITY)
@@ -377,7 +392,9 @@ def publish(reader: DemoReads, directory: Path) -> None:
 
 def main() -> int:
     monitor = sys.argv[1:] == ["--monitor"]
-    demo = sys.argv[1:] == ["--demo"] or monitor
+    account_only = sys.argv[1:] == ["--account-risk-check"]
+    risk = sys.argv[1:] == ["--risk-check"] or account_only
+    demo = sys.argv[1:] == ["--demo"] or monitor or risk
     save = sys.argv[1:] == ["--save-identity"]
     if sys.argv[1:] != ["--offline"] and not (demo or save):
         return 2
@@ -403,7 +420,7 @@ def main() -> int:
     token = secrets.token_urlsafe(48)
     with tempfile.TemporaryDirectory(prefix="gold-reader-") as scratch:
         root = Path(scratch)
-        if not monitor:
+        if not monitor and not risk:
             provision(root)
         if demo:
             try:
@@ -441,10 +458,21 @@ def main() -> int:
                 BRIDGE_CLIENT_CA=str(root / "ca.pem"),
             )
             host = checks()
-            if monitor:
+            if monitor or risk:
                 host.pop("tlsFilesPresent")
             if not all(host.values()):
                 raise DiagnosticError(Reason.HOST)
+            if risk:
+                from .risk_check import permitted, restriction_report, risk_check
+
+                with connected_terminal() as reader:
+                    flags = restriction_report(reader)
+                    if not permitted(flags, account_only):
+                        print(json.dumps({**flags, "valuation": "BLOCKED"}))
+                        return 1
+                    report = risk_check(reader, account_only=account_only)
+                print(json.dumps(report))
+                return 0
             if monitor:
                 directory = identity_file().parent.parent / "GoldDemoMonitor"
                 if directory.is_symlink() or directory.is_junction():

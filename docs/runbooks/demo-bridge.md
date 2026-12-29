@@ -186,3 +186,17 @@ On a mismatch, disconnect, unprotected exposure or ambiguous response, keep new 
 Reference the official [order request fields](https://www.mql5.com/en/docs/python_metatrader5/mt5ordersend_py), [trade-server return codes](https://www.mql5.com/en/docs/constants/errorswarnings/enum_trade_return_codes) and [deal history](https://www.mql5.com/en/docs/python_metatrader5/mt5historydealsget_py) when reviewing broker evidence.
 
 [Offline reservation tests](../adr/0026-demo-authority.md) use ephemeral keys in disposable schemas. Leave demo_authorities empty. A LOCKED record retains risk indefinitely pending reconciliation. No operator reset or dispatch is available.
+
+The [mutual TLS preflight test](../adr/0029-demo-preflight.md) runs with mock MT5 and temporary certificates. From the bridge directory run `python -m pytest -q tests/test_execution.py -k mutual_tls` in the test environment. No MT5 login or changes to terminal settings are needed.
+
+## Optional Windows valuation check
+
+From services/mt5-bridge run `.\.venv\Scripts\python.exe -m app.local_check --risk-check` only for a dedicated flat XAUUSDm demo with Algo Trading off and the external Python trading restriction set. This opens the configured terminal using the saved identity after local confirmation. If either restriction is unverified, keep trading off and stop here.
+
+The [valuation diagnostic](../adr/0030-demo-valuation.md) prints a hypothetical minimum-volume scenario for each side to the local console. Price loss excludes commission, fees and financing. Margin is an estimate. No order check, order submission, risk approval or dashboard publication occurs. Discard unavailable or inconsistent results.
+
+The risk check first samples both terminal restrictions twice without requesting a quote. A blocked report prints only safety flags and skips valuation. See [the diagnostic gate](../adr/0031-demo-restrictions.md). Keep Algo Trading off if the external Python checkbox is unavailable.
+
+## Account-restricted valuation
+
+For a dedicated flat XAUUSDm demo with account trading disabled and Algo Trading off, the separate local command is `.\.venv\Scripts\python.exe -m app.local_check --account-risk-check` from services/mt5-bridge. Confirm the selected demo on every run. It reads the saved identity and may start MT5. Leave both settings unchanged. An unset Python restriction remains visible. This diagnostic cannot establish investor login or authorize execution. See [0032](../adr/0032-account-valuation.md).

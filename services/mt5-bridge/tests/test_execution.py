@@ -851,3 +851,89 @@ def test_final_estimate_rechecks_terminal_before_dispatch(rig: Rig, fault):
     assert rig.call()["stage"] == "GUARD"
     assert not rig.executor.journal.enabled()
     rig.mt.order_send.assert_not_called()
+
+
+@pytest.mark.parametrize("rig", ["XAUUSDm", "XAUUSD.demo"], indirect=True)
+def test_mutual_tls_preflight(rig: Rig):
+    import http.client
+    import secrets
+    import socket
+    import ssl
+    import tempfile
+    import threading
+    import time
+    from app.local_check import provision
+    from app.preflight_transport import preflight, preflight_server
+
+    token = secrets.token_hex(32)
+    raw, signature, _ = rig.signed("preflight")
+    with (
+        tempfile.TemporaryDirectory() as directory,
+        tempfile.TemporaryDirectory() as unrelated,
+    ):
+        root, other = Path(directory), Path(unrelated)
+        provision(root)
+        provision(other)
+        server = preflight_server(rig.executor, token, root)
+        with socket.socket() as sock:
+            sock.bind(("127.0.0.1", 0))
+            port = sock.getsockname()[1]
+            worker = threading.Thread(
+                target=server.run, kwargs={"sockets": [sock]}, daemon=True
+            )
+            worker.start()
+            try:
+                deadline = time.monotonic() + 5
+                while not server.started:
+                    assert worker.is_alive() and time.monotonic() < deadline
+                    time.sleep(0.02)
+
+                def post(cert: Path | None, action: str) -> int:
+                    context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+                    context.load_verify_locations(root / "ca.pem")
+                    if cert:
+                        context.load_cert_chain(
+                            cert / "client.pem", cert / "client.key"
+                        )
+                    client = http.client.HTTPSConnection(
+                        "127.0.0.1", port, context=context, timeout=3
+                    )
+                    try:
+                        body, sig, _ = rig.signed(action)
+                        client.request(
+                            "POST",
+                            "/internal/v1/" + action,
+                            body,
+                            {
+                                "Authorization": "Bearer " + token,
+                                "Content-Type": "application/json",
+                                "X-Executor-Signature": sig,
+                            },
+                        )
+                        return client.getresponse().status
+                    finally:
+                        client.close()
+
+                for cert in (None, other):
+                    with pytest.raises(
+                        (ssl.SSLError, ConnectionError, http.client.RemoteDisconnected)
+                    ):
+                        post(cert, "preflight")
+                with pytest.raises(ssl.SSLCertVerificationError):
+                    preflight(other, port, token, raw, signature)
+                for action in ("execute", "reconcile"):
+                    assert post(root, action) == 401
+                for bearer, proof in (("wrong", signature), (token, "0" * 64)):
+                    with pytest.raises(PermissionError):
+                        preflight(root, port, bearer, raw, proof)
+                rig.mt.order_check.assert_not_called()
+                result = preflight(root, port, token, raw, signature)
+                assert result.state == "CHECKED"
+                with pytest.raises(PermissionError):
+                    preflight(root, port, token, raw, signature)
+                rig.mt.order_check.assert_called_once()
+                rig.mt.order_send.assert_not_called()
+            finally:
+                server.should_exit = True
+                worker.join(7)
+                assert not worker.is_alive()

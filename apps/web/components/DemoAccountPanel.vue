@@ -72,6 +72,25 @@ const pending = computed(
           </li>
         </ul>
       </details>
+      <details v-if="account.valuation" open>
+        <summary>Broker valuation ? Hypothetical minimum volume</summary>
+        <p>
+          {{ account.valuation.quantity }} lots ? USD ? 10 adverse ticks plus
+          spread and one tick of slippage per side.
+        </p>
+        <p>
+          BUY price loss {{ account.valuation.buyLoss }} ? Margin
+          {{ account.valuation.buyMargin }}
+        </p>
+        <p>
+          SELL price loss {{ account.valuation.sellLoss }} ? Margin
+          {{ account.valuation.sellMargin }}
+        </p>
+        <p>
+          Excludes fees and financing. These estimates do not authorize a trade.
+        </p>
+      </details>
+      <p v-else>Broker valuation unavailable for the current observation.</p>
       <details>
         <summary>Hypothetical loss · 100 adverse ticks</summary>
         <p>

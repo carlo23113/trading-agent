@@ -58,6 +58,16 @@ export const DemoAccount = z.strictObject({
   volumeStep: price,
   tickSize: price,
   tickLoss: price,
+  valuation: z
+    .strictObject({
+      tickMs: z.int().positive(),
+      quantity: price,
+      buyLoss: price,
+      sellLoss: price,
+      buyMargin: price,
+      sellMargin: price,
+    })
+    .optional(),
   pythonRestriction: z.enum(["SET", "NOT_SET", "UNKNOWN", "CHANGED"]),
   checks: z.strictObject({
     usdHedging: z.boolean(),
@@ -88,6 +98,14 @@ export function accountView(raw: unknown, now: number) {
     new Decimal(row.volumeMin).gt(row.volumeMax)
   )
     throw Error("Invalid demo observation");
+  if (
+    row.valuation &&
+    (row.valuation.tickMs !== tickMs ||
+      row.valuation.quantity !== row.volumeMin ||
+      !checks.flat ||
+      !checks.automatedTradingOff)
+  )
+    throw Error("Invalid valuation");
   return row;
 }
 export const DemoPreview = z.strictObject({

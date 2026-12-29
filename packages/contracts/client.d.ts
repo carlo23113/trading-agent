@@ -173,6 +173,14 @@ export interface paths {
                                 volumeStep: string;
                                 tickSize: string;
                                 tickLoss: string;
+                                valuation?: {
+                                    tickMs: number;
+                                    quantity: string;
+                                    buyLoss: string;
+                                    sellLoss: string;
+                                    buyMargin: string;
+                                    sellMargin: string;
+                                };
                                 /** @enum {string} */
                                 pythonRestriction: "SET" | "NOT_SET" | "UNKNOWN" | "CHANGED";
                                 checks: {

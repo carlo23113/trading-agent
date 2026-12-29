@@ -11,7 +11,9 @@ from .execution import DemoExecutor
 from .main import failure
 
 
-def executor_app(engine: DemoExecutor, token: str) -> FastAPI:
+def executor_app(
+    engine: DemoExecutor, token: str, *, preflight_only: bool = False
+) -> FastAPI:
     if (
         len(token) < 32
         or not token.isascii()
@@ -26,6 +28,8 @@ def executor_app(engine: DemoExecutor, token: str) -> FastAPI:
     @app.post("/internal/v1/{action}")
     async def submit(action: str, request: Request) -> Any:
         if request.scope.get("scheme") != "https":
+            return failure(401)
+        if preflight_only and action != "preflight":
             return failure(401)
         headers = request.headers
         if any(

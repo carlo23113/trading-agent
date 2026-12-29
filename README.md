@@ -681,6 +681,8 @@ remainders. Broker acceptance remains pending.
 
 Phase 7 [demo reservations](docs/adr/0026-demo-authority.md) require signed owner and risk approvals plus [independent synthetic owner authentication](docs/adr/0028-demo-owner.md). The executor remains disconnected. [XAUUSDm preflight](docs/adr/0027-demo-symbol.md) is tested with mocks only.
 
+The optional Windows [read-only valuation diagnostic](docs/adr/0030-demo-valuation.md) estimates hypothetical XAUUSDm loss and margin. Broker validation remains pending.
+
 ## 21. Reference documentation
 
 Use official sources to verify current API behavior and dependency requirements during implementation:

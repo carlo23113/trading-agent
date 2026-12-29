@@ -231,3 +231,30 @@ it("rolls monthly bars by calendar month in broker time", () => {
   );
   expect(page.bars[0].closeAt).toBe("2026-12-31T22:00:00.000Z");
 });
+
+it("binds broker valuation to fresh minimum-volume account evidence", () => {
+  const valuation = {
+    tickMs: now,
+    quantity: "0.01",
+    buyLoss: "0.21",
+    sellLoss: "0.21",
+    buyMargin: "7.18",
+    sellMargin: "7.18",
+  };
+  const row = {
+    ...account,
+    checks: { ...account.checks, automatedTradingOff: true },
+    valuation,
+  };
+  expect(accountView(row, now).valuation).toEqual(valuation);
+  for (const change of [
+    { tickMs: now - 1 },
+    { quantity: "0.02" },
+    { buyLoss: "-1" },
+  ]) {
+    expect(() =>
+      accountView({ ...row, valuation: { ...valuation, ...change } }, now),
+    ).toThrow();
+  }
+  expect(() => accountView(row, now + 3000)).toThrow();
+});
