@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { existsSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
 import { config, populate } from "dotenv";
 const schema = z.object({
   APP_ENV: z.literal("local"),
@@ -57,8 +59,20 @@ export function applicationSettings(file: Record<string, string>) {
   delete settings.MT5_EXPECTED_DEMO_SERVER;
   return settings;
 }
+export function workspaceEnv(start = process.cwd()) {
+  let directory = resolve(start);
+  while (true) {
+    if (existsSync(join(directory, "pnpm-workspace.yaml")))
+      return join(directory, ".env");
+    const parent = dirname(directory);
+    if (parent === directory)
+      throw Error("Run inside the application workspace");
+    directory = parent;
+  }
+}
 export function startup() {
-  const file = config({ quiet: true, processEnv: {} }).parsed ?? {};
+  const file =
+    config({ path: workspaceEnv(), quiet: true, processEnv: {} }).parsed ?? {};
   populate(process.env, applicationSettings(file));
   return validate(process.env);
 }

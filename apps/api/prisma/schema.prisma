@@ -482,3 +482,11 @@ model OwnerAuthEvent {
   occurredAt DateTime @default(dbgenerated("clock_timestamp()")) @map("occurred_at") @db.Timestamptz
   @@map("owner_auth_events")
 }
+
+model OwnerEnrollment {
+  singleton Boolean @id @default(true)
+  tokenHash String @map("token_hash")
+  expiresAt DateTime @default(dbgenerated("(clock_timestamp() + '00:05:00'::interval)")) @map("expires_at") @db.Timestamptz
+  consumed Boolean @default(false)
+  @@map("owner_enrollment")
+}
